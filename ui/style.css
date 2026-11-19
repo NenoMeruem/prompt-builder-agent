@@ -198,6 +198,100 @@
   --text-3:        #9ba4b5;         /* Brightened from #7b88a1 */
 }
 
+/* ── Light Themes ──────────────────────────────────────────────────────────── */
+
+/* 7. Catppuccin Latte (#eff1f5) */
+[data-theme="catppuccin-latte"] {
+  --bg-rgb:        239, 241, 245;   /* #eff1f5 Base */
+  --mantle-rgb:    230, 233, 239;   /* #e6e9ef Mantle */
+  --surface-rgb:   204, 208, 218;   /* #ccd0da Surface0 */
+  --sel-rgb:       188, 192, 204;   /* #bcc0cc Surface1 */
+  --fg-rgb:        76, 79, 105;     /* #4c4f69 Text */
+  --c-red:         #d20f39;
+  --c-green:       #40a02b;
+  --c-yellow:      #df8e1d;
+  --c-blue:        #1e66f5;
+  --c-magenta:     #8839ef;
+  --c-cyan:        #179299;
+  --accent:        #1e66f5;
+  --accent-light:  #7287fd;
+  --accent-dim:    rgba(30, 102, 245, 0.10);
+  --accent-border: rgba(30, 102, 245, 0.28);
+  --border-focus:  rgba(30, 102, 245, 0.45);
+  --text-1:        #4c4f69;
+  --text-2:        #5c5f77;         /* Subtext1 */
+  --text-3:        #7c7f93;         /* Overlay1 */
+}
+
+/* 8. Tokyo Night Day (#e1e2e7) */
+[data-theme="tokyo-day"] {
+  --bg-rgb:        225, 226, 231;   /* #e1e2e7 bg */
+  --mantle-rgb:    212, 213, 219;   /* #d4d5db bg_dark */
+  --surface-rgb:   193, 194, 202;   /* #c1c2ca bg_highlight */
+  --sel-rgb:       180, 182, 192;   /* #b4b6c0 */
+  --fg-rgb:        52, 59, 88;      /* #343b58 fg */
+  --c-red:         #8c4351;
+  --c-green:       #33635c;
+  --c-yellow:      #8f5e15;
+  --c-blue:        #34548a;
+  --c-magenta:     #5a4a78;
+  --c-cyan:        #0f4b6e;
+  --accent:        #34548a;
+  --accent-light:  #166775;
+  --accent-dim:    rgba(52, 84, 138, 0.10);
+  --accent-border: rgba(52, 84, 138, 0.28);
+  --border-focus:  rgba(52, 84, 138, 0.45);
+  --text-1:        #343b58;
+  --text-2:        #4c505e;
+  --text-3:        #6e7191;
+}
+
+/* 9. Rosé Pine Dawn (#faf4ed) */
+[data-theme="rose-dawn"] {
+  --bg-rgb:        250, 244, 237;   /* #faf4ed Base */
+  --mantle-rgb:    242, 233, 222;   /* #f2e9de Surface */
+  --surface-rgb:   223, 218, 210;   /* #dfdad2 Overlay */
+  --sel-rgb:       206, 202, 196;   /* #cecac4 */
+  --fg-rgb:        87, 82, 121;     /* #575279 Text */
+  --c-red:         #b4637a;
+  --c-green:       #56949f;
+  --c-yellow:      #ea9d34;
+  --c-blue:        #286983;
+  --c-magenta:     #907aa9;
+  --c-cyan:        #d7827e;
+  --accent:        #d7827e;
+  --accent-light:  #907aa9;
+  --accent-dim:    rgba(215, 130, 126, 0.12);
+  --accent-border: rgba(215, 130, 126, 0.28);
+  --border-focus:  rgba(215, 130, 126, 0.45);
+  --text-1:        #575279;
+  --text-2:        #6e6a86;         /* Muted */
+  --text-3:        #9893a5;         /* Subtle */
+}
+
+/* 10. Nord Light (#eceff4) */
+[data-theme="nord-light"] {
+  --bg-rgb:        236, 239, 244;   /* #eceff4 Snow Storm 2 */
+  --mantle-rgb:    229, 233, 240;   /* #e5e9f0 Snow Storm 1 */
+  --surface-rgb:   216, 222, 233;   /* #d8dee9 Snow Storm 0 */
+  --sel-rgb:       200, 207, 220;   /* #c8cfdc */
+  --fg-rgb:        46, 52, 64;      /* #2e3440 Polar Night 0 */
+  --c-red:         #bf616a;
+  --c-green:       #a3be8c;
+  --c-yellow:      #ebcb8b;
+  --c-blue:        #5e81ac;
+  --c-magenta:     #b48ead;
+  --c-cyan:        #88c0d0;
+  --accent:        #5e81ac;
+  --accent-light:  #81a1c1;
+  --accent-dim:    rgba(94, 129, 172, 0.12);
+  --accent-border: rgba(94, 129, 172, 0.28);
+  --border-focus:  rgba(94, 129, 172, 0.45);
+  --text-1:        #2e3440;
+  --text-2:        #3b4252;         /* Polar Night 1 */
+  --text-3:        #616e88;         /* Polar Night muted */
+}
+
 
 /* ── Global Window, Wallpaper Layer & Frosted Glass Shell ───────────────────── */
 html {
@@ -2178,69 +2272,43 @@ body {
   letter-spacing: 0.07em;
   color: var(--text-3);
 }
-.dark-mode-inline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.theme-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  margin: 8px 0 4px;
 }
-.dark-mode-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.theme-group-label:first-of-type { margin-top: 0; }
 
-.theme-swatches {
+.theme-chips {
   display: flex;
-  gap: 6px;
-  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 6px;
   padding: 2px 0;
 }
-.theme-swatch-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  width: 78px;
-}
-.theme-swatch {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2px solid rgba(255,255,255,0.15);
-  cursor: pointer;
-  transition: transform 0.14s, box-shadow 0.14s;
-  outline: 2px solid transparent;
-  outline-offset: 3px;
-  flex-shrink: 0;
-}
-.theme-swatch:hover { transform: scale(1.08); }
-.theme-swatch.active { outline-color: var(--accent); }
-.theme-swatch[data-theme="ghostty-default"] { background: linear-gradient(135deg, #1d1f21 25%, #282c34 55%, #82a2be 100%); }
-.theme-swatch[data-theme="catppuccin"]      { background: linear-gradient(135deg, #181825 25%, #89b4fa 65%, #cba6f7 100%); }
-.theme-swatch[data-theme="tokyo-night"]     { background: linear-gradient(135deg, #15161e 25%, #7aa2f7 65%, #7dcfff 100%); }
-.theme-swatch[data-theme="rose-pine"]       { background: linear-gradient(135deg, #191724 25%, #eb6f92 65%, #ebbcba 100%); }
-.theme-swatch[data-theme="dracula"]         { background: linear-gradient(135deg, #21222c 25%, #bd93f9 65%, #ff79c6 100%); }
-.theme-swatch[data-theme="nord"]            { background: linear-gradient(135deg, #2e3440 25%, #88c0d0 65%, #81a1c1 100%); }
-.theme-swatch-item > span { font-size: 10.5px; font-weight: 600; color: var(--text-2); text-align: center; }
-
-.dark-toggle {
-  width: 40px;
-  height: 22px;
-  border-radius: 12px;
+.theme-chip {
+  padding: 5px 12px;
+  border-radius: var(--radius-sm, 6px);
   border: 1px solid var(--border);
   background: var(--comp-bg);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
   cursor: pointer;
-  padding: 2px;
-  transition: background 0.2s;
-  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  line-height: 1.3;
 }
-.dark-toggle[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent-border); }
-.dark-toggle-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--accent);
-  display: block;
-  transition: transform 0.2s;
+.theme-chip:hover {
+  background: var(--comp-hover);
+  color: var(--text-1);
 }
-.dark-toggle[aria-pressed="true"] .dark-toggle-thumb { transform: translateX(18px); }
+.theme-chip.active {
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
+  color: var(--accent-light);
+}
 
 /* Sliders (Opacity & Blur) */
 .slider-row {

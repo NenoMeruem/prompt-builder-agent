@@ -109,12 +109,12 @@ const QUICK_ACTIONS = [
   },
   {
     id: 'qa_theme_dark',
-    name: 'Toggle Dark / Light Mode',
-    desc: 'Switch between light and dark frosted glass appearance',
-    icon: '🌗',
+    name: 'Next Theme',
+    desc: 'Cycle through available color themes',
+    icon: '🎨',
     kbd: '⌘D',
-    keywords: 'dark light mode theme appearance color',
-    run: () => applyDark(document.documentElement.dataset.dark !== 'true'),
+    keywords: 'dark light mode theme appearance color next',
+    run: () => { const cur = VALID_THEMES.indexOf(document.documentElement.dataset.theme); applyTheme(VALID_THEMES[(cur + 1) % VALID_THEMES.length]); },
   },
 ];
 
@@ -1870,7 +1870,8 @@ document.addEventListener('keydown', e => {
   }
   if (isMeta && e.key.toLowerCase() === 'd') {
     e.preventDefault();
-    applyDark(document.documentElement.dataset.dark !== 'true');
+    const cur = VALID_THEMES.indexOf(document.documentElement.dataset.theme);
+    applyTheme(VALID_THEMES[(cur + 1) % VALID_THEMES.length]);
     return;
   }
   if (isMeta && e.key.toLowerCase() === 't') {
@@ -2211,7 +2212,8 @@ document.addEventListener('keydown', async (e) => {
 });
 
 // ── Appearance: Ghostty Theme, Opacity & Custom Wallpaper ─────────────────────
-const VALID_THEMES = ['ghostty-default', 'catppuccin', 'tokyo-night', 'rose-pine', 'dracula', 'nord'];
+const VALID_THEMES = ['ghostty-default', 'catppuccin', 'tokyo-night', 'rose-pine', 'dracula', 'nord', 'catppuccin-latte', 'tokyo-day', 'rose-dawn', 'nord-light'];
+const LIGHT_THEMES = ['catppuccin-latte', 'tokyo-day', 'rose-dawn', 'nord-light'];
 const bgLayerEl        = document.getElementById('app-bg-layer');
 const opacitySlider    = document.getElementById('opacity-slider');
 const opacityValLabel  = document.getElementById('opacity-val-label');
@@ -2226,9 +2228,12 @@ const bgClearBtn       = document.getElementById('bg-clear-btn');
 function applyTheme(name) {
   const validName = VALID_THEMES.includes(name) ? name : 'ghostty-default';
   document.documentElement.dataset.theme = validName;
-  document.querySelectorAll('.theme-swatch').forEach(s => {
+  document.querySelectorAll('.theme-chip').forEach(s => {
     s.classList.toggle('active', s.dataset.theme === validName);
   });
+  // Set dark/light mode based on theme type
+  const isLight = LIGHT_THEMES.includes(validName);
+  document.documentElement.dataset.dark = isLight ? 'false' : 'true';
   localStorage.setItem('ghostty_theme', validName);
 }
 
@@ -2253,8 +2258,10 @@ function applyOpacity(val) {
   const sat = Math.round(100 + 90 * num);
   document.body.style.backdropFilter = `blur(${blurPx}px) saturate(${sat}%)`;
   document.body.style.webkitBackdropFilter = `blur(${blurPx}px) saturate(${sat}%)`;
-  // Toggle native macOS vibrancy: disable below 15% for true transparency
-  invoke('set_vibrancy', { enabled: num >= 0.15 }).catch(() => {});
+  // Toggle native macOS vibrancy: disable below 15% for true transparency, also disable for light themes
+  const currentTheme = document.documentElement.dataset.theme || 'ghostty-default';
+  const useVibrancy = num >= 0.15 && !LIGHT_THEMES.includes(currentTheme);
+  invoke('set_vibrancy', { enabled: useVibrancy }).catch(() => {});
   if (opacitySlider) opacitySlider.value = String(pct);
   if (opacityValLabel) opacityValLabel.textContent = `${pct}%`;
   localStorage.setItem('ghostty_opacity', num.toFixed(2));
@@ -2346,17 +2353,11 @@ function compressImageFileToDataUrl(file, maxWidth = 1280, quality = 0.82) {
   });
 }
 
-document.querySelectorAll('.theme-swatch').forEach(btn => {
+document.querySelectorAll('.theme-chip').forEach(btn => {
   btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
 });
 
-// Dark toggle removed — always dark mode
-const darkToggleEl = document.getElementById('dark-toggle');
-if (darkToggleEl) {
-  darkToggleEl.addEventListener('click', () => {
-    applyDark(document.documentElement.dataset.dark !== 'true');
-  });
-}
+// Dark toggle removed — dark/light is determined by theme
 
 if (opacitySlider) {
   opacitySlider.addEventListener('input', (e) => applyOpacity(e.target.value));
@@ -2409,8 +2410,7 @@ document.querySelectorAll('.bg-preset-chip').forEach(chip => {
   });
 });
 
-// Initialize Appearance from localStorage — always dark
-applyDark(true);
+// Initialize Appearance from localStorage
 applyTheme(localStorage.getItem('ghostty_theme') || 'ghostty-default');
 applyOpacity(localStorage.getItem('ghostty_opacity') || '0.88');
 applyBgBlur(localStorage.getItem('pa_bg_blur') || '12');
