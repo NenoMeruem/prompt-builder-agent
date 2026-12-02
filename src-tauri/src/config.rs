@@ -16,6 +16,7 @@ pub const DEFAULT_GEMINI_MODEL: &str = "gemini-2.5-flash-lite";
 pub const DEFAULT_CLAUDE_MODEL: &str = "claude-sonnet-4-6";
 pub const DEFAULT_HOTKEY: &str = "Alt+Space";
 pub const DEFAULT_TIMEOUT_SECS: u64 = 120;
+pub const DEFAULT_LANGUAGE: &str = "en";
 
 // ---------------------------------------------------------------------------
 // Config structs
@@ -54,6 +55,8 @@ pub struct EngineConfig {
 pub struct UiConfig {
     #[serde(default = "default_output")]
     pub output: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 fn default_output() -> String {
@@ -62,7 +65,10 @@ fn default_output() -> String {
 
 impl Default for UiConfig {
     fn default() -> Self {
-        Self { output: default_output() }
+        Self {
+            output: default_output(),
+            language: None,
+        }
     }
 }
 
@@ -218,6 +224,25 @@ pub fn get_hotkey(cfg: &AppConfig) -> String {
     cfg.hotkey.clone().filter(|h| !h.is_empty()).unwrap_or_else(|| DEFAULT_HOTKEY.into())
 }
 
+/// Normalizes a language code to a supported locale ("en" or "vi").
+pub fn normalize_language(lang: &str) -> String {
+    let lower = lang.trim().to_ascii_lowercase();
+    if lower == "vi" || lower.starts_with("vi-") || lower.starts_with("vi_") {
+        "vi".into()
+    } else {
+        DEFAULT_LANGUAGE.into()
+    }
+}
+
+/// Returns the configured UI language if explicitly set.
+pub fn get_language(cfg: &AppConfig) -> Option<String> {
+    cfg.ui
+        .language
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(normalize_language)
+}
+
 // ---------------------------------------------------------------------------
 // Helper: build JSON payload of all engine configs (for UI settings screen)
 // ---------------------------------------------------------------------------
@@ -371,5 +396,40 @@ mod tests {
         let cfg = AppConfig::default();
         assert!(cfg.engines.is_empty());
         assert_eq!(cfg.ui.output, "stdout");
+        assert_eq!(cfg.ui.language, None);
+    }
+
+    #[test]
+    fn normalize_language_maps_supported_locales() {
+        assert_eq!(normalize_language("vi"), "vi");
+        assert_eq!(normalize_language("vi-VN"), "vi");
+        assert_eq!(normalize_language("VI_vn"), "vi");
+        assert_eq!(normalize_language("en"), "en");
+        assert_eq!(normalize_language("en-US"), "en");
+        assert_eq!(normalize_language("fr"), "en");
+    }
+
+    #[test]
+    fn get_language_returns_none_when_unset_and_normalizes_when_set() {
+        let mut cfg = AppConfig::default();
+        assert_eq!(get_language(&cfg), None);
+
+        cfg.ui.language = Some("vi-VN".into());
+        assert_eq!(get_language(&cfg), Some("vi".into()));
+
+        cfg.ui.language = Some("   ".into());
+        assert_eq!(get_language(&cfg), None);
+    }
+
+    #[test]
+    fn ui_config_yaml_backward_compatible_without_language() {
+        let yaml = "ui:\n  output: stdout\n";
+        let cfg: AppConfig = serde_yaml::from_str(yaml).unwrap();
+        assert_eq!(cfg.ui.output, "stdout");
+        assert_eq!(cfg.ui.language, None);
+
+        let yaml_vi = "ui:\n  output: stdout\n  language: vi\n";
+        let cfg_vi: AppConfig = serde_yaml::from_str(yaml_vi).unwrap();
+        assert_eq!(get_language(&cfg_vi), Some("vi".into()));
     }
 }

@@ -4,15 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Promptly</title>
+  <link rel="icon" type="image/png" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
-  <!-- Apply Ghostty theme, opacity & background immediately to prevent flash -->
+  <!-- Apply Ghostty theme, opacity, background & language immediately to prevent flash -->
   <script>
     (function() {
-      var validThemes = ['ghostty-default', 'catppuccin', 'tokyo-night', 'rose-pine', 'dracula', 'nord'];
+      var validThemes = ['ghostty-default', 'catppuccin', 'tokyo-night', 'rose-pine', 'dracula', 'nord', 'catppuccin-latte', 'tokyo-day', 'rose-dawn', 'nord-light'];
+      var lightThemes = ['catppuccin-latte', 'tokyo-day', 'rose-dawn', 'nord-light'];
       var t = localStorage.getItem('ghostty_theme') || 'ghostty-default';
       if (validThemes.indexOf(t) === -1) t = 'ghostty-default';
       document.documentElement.dataset.theme = t;
-      document.documentElement.dataset.dark = 'true';
+      document.documentElement.dataset.dark = lightThemes.indexOf(t) !== -1 ? 'false' : 'true';
 
       var op = localStorage.getItem('ghostty_opacity') || '0.88';
       document.documentElement.style.setProperty('--app-opacity', op);
@@ -20,6 +22,13 @@
       var blur = localStorage.getItem('pa_bg_blur');
       if (blur !== null) {
         document.documentElement.style.setProperty('--bg-image-blur', blur + 'px');
+      }
+
+      var savedLang = localStorage.getItem('promptly_lang');
+      if (savedLang === 'vi' || savedLang === 'en') {
+        document.documentElement.lang = savedLang;
+      } else if (navigator.language && navigator.language.toLowerCase().indexOf('vi') === 0) {
+        document.documentElement.lang = 'vi';
       }
     })();
   </script>
@@ -33,14 +42,14 @@
     <div id="header" class="omnibar" data-tauri-drag-region>
       <div class="header-left">
         <!-- Back button shown in sub-views (Output, Form, History, Settings) -->
-        <button class="omnibar-back-btn hidden" id="omnibar-back-btn" title="Back to Launcher (Esc)">
+        <button class="omnibar-back-btn hidden" id="omnibar-back-btn" title="Back to Launcher (Esc)" data-i18n-title="header.backTitle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
           </svg>
         </button>
 
         <!-- Logo / Search icon -->
-        <div class="app-logo" id="omnibar-logo" aria-hidden="true" title="Promptly Command Palette">
+        <div class="app-logo" id="omnibar-logo" aria-hidden="true" title="Promptly Command Palette" data-i18n-title="header.logoTitle">
           <svg class="omnibar-search-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
@@ -54,10 +63,11 @@
           id="cmd-search"
           class="cmd-search-input"
           placeholder="Search recipes or commands… (↑↓ navigate, ↵ run)"
+          data-i18n-placeholder="header.searchPlaceholder"
           autocomplete="off"
           spellcheck="false"
         />
-        <button type="button" id="cmd-search-clear" class="cmd-search-clear hidden" title="Clear search (Esc)">✕</button>
+        <button type="button" id="cmd-search-clear" class="cmd-search-clear hidden" title="Clear search (Esc)" data-i18n-title="header.searchClearTitle">✕</button>
       </div>
 
       <!-- Center: Breadcrumb Title (visible in Sub-views) -->
@@ -73,22 +83,22 @@
 
       <!-- Right: Context Pill + Quick Action Buttons -->
       <div class="header-right">
-        <button type="button" class="context-pill" id="context-pill" title="Toggle Clipboard / Context Input (Tab)">
+        <button type="button" class="context-pill" id="context-pill" title="Toggle Clipboard / Context Input (Tab)" data-i18n-title="header.contextPillTitle">
           <span class="context-pill-dot" id="context-pill-dot"></span>
-          <span class="context-pill-text" id="context-pill-text">📋 Empty</span>
+          <span class="context-pill-text" id="context-pill-text" data-i18n="header.contextEmptyShort">📋 Empty</span>
           <kbd class="kbd-mini">Tab</kbd>
         </button>
 
-        <button class="hbtn" id="add-recipe-btn" title="New Recipe (⌘N)">
+        <button class="hbtn" id="add-recipe-btn" title="New Recipe (⌘N)" data-i18n-title="header.newRecipeTitle">
           <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button class="hbtn" id="history-btn" title="Run History (⌘Y)">
+        <button class="hbtn" id="history-btn" title="Run History (⌘Y)" data-i18n-title="header.historyTitle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         </button>
-        <button class="hbtn" title="Settings (⌘,)">
+        <button class="hbtn" id="settings-btn" title="Settings (⌘,)" data-i18n-title="header.settingsTitle">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
         </button>
-        <button class="hbtn close-hbtn" id="close-btn" title="Close (Esc)">
+        <button class="hbtn close-hbtn" id="close-btn" title="Close (Esc)" data-i18n-title="header.closeTitle">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -103,25 +113,25 @@
 
           <!-- Context Strip & Collapsible Selection Drawer -->
           <div class="context-bar" id="context-bar">
-            <div class="context-strip" id="context-strip" title="Click or press Tab to edit input text">
+            <div class="context-strip" id="context-strip" title="Click or press Tab to edit input text" data-i18n-title="context.stripTitle">
               <div class="context-strip-left">
-                <span class="context-strip-label">SELECTION</span>
-                <span class="context-strip-snippet" id="context-snippet">No clipboard text — press Tab or click here to type input…</span>
+                <span class="context-strip-label" data-i18n="context.label">SELECTION</span>
+                <span class="context-strip-snippet" id="context-snippet" data-i18n="context.emptySnippet">No clipboard text — press Tab or click here to type input…</span>
               </div>
               <div class="context-strip-right">
                 <span class="context-strip-meta" id="context-meta"></span>
-                <button type="button" class="context-toggle-btn" id="context-toggle-btn">Edit Text ▾</button>
+                <button type="button" class="context-toggle-btn" id="context-toggle-btn" data-i18n="context.editBtn">Edit Text ▾</button>
               </div>
             </div>
 
             <!-- Collapsible Drawer for editing multi-line selection & viewing template -->
             <div class="context-drawer hidden" id="context-drawer">
               <div id="instruction-card">
-                <span id="instruction-text" class="ph">Select a recipe to see instructions…</span>
+                <span id="instruction-text" class="ph" data-i18n="context.selectInstruction">Select a recipe to see instructions…</span>
               </div>
               <div id="textarea-wrap">
-                <textarea id="input-area" placeholder="Paste or type text/code for {{selection}} here… (Press ⌘+Enter or click Send to run)"></textarea>
-                <button id="run-btn" disabled title="Run Recipe (↵)">
+                <textarea id="input-area" placeholder="Paste or type text/code for {{selection}} here… (Press ⌘+Enter or click Send to run)" data-i18n-placeholder="context.inputPlaceholder"></textarea>
+                <button id="run-btn" disabled title="Run Recipe (↵)" data-i18n-title="context.runTitle">
                   <svg class="run-icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
                   </svg>
@@ -139,13 +149,13 @@
           <!-- Scrollable Command Palette List (Recipes + Quick Actions) -->
           <div class="palette-scroll" id="palette-scroll">
             <div class="palette-group-header" id="recipes-group-header">
-              <span class="palette-group-title">Recipes</span>
-              <span class="palette-group-hint">Drag ⠿ to reorder • Double-click or ↵ to run</span>
+              <span class="palette-group-title" data-i18n="palette.recipesTitle">Recipes</span>
+              <span class="palette-group-hint" data-i18n="palette.recipesHint">Drag ⠿ to reorder • Double-click or ↵ to run</span>
             </div>
-            <div id="recipe-list" role="listbox" aria-label="Recipes"></div>
+            <div id="recipe-list" role="listbox" aria-label="Recipes" data-i18n-aria-label="palette.recipesTitle"></div>
 
             <div class="palette-group-header" id="quick-actions-header">
-              <span class="palette-group-title">Quick Actions</span>
+              <span class="palette-group-title" data-i18n="palette.quickActionsTitle">Quick Actions</span>
             </div>
             <div id="quick-actions-list" class="quick-actions-list"></div>
           </div>
@@ -155,8 +165,8 @@
         <!-- ── View 2: Streaming Output & Multi-turn Follow-up (#view-output) ── -->
         <div id="view-output">
           <div class="section-header">
-            <span class="section-label">Response</span>
-            <button class="back-btn" id="back-btn">← Back to Commands (Esc)</button>
+            <span class="section-label" data-i18n="output.title">Response</span>
+            <button class="back-btn" id="back-btn" data-i18n="output.backBtn">← Back to Commands (Esc)</button>
           </div>
           <div id="output-wrapper">
             <div id="output"></div>
@@ -169,21 +179,21 @@
                   <rect x="8" y="8" width="10" height="10" rx="2"/>
                   <path d="M4 12H3a2 2 0 01-2-2V3a2 2 0 012-2h7a2 2 0 012 2v1"/>
                 </svg>
-                Copy
+                <span data-i18n="output.copy">Copy</span>
               </button>
-              <button id="copy-fmt-toggle" class="copy-fmt-toggle" title="More formats">▾</button>
+              <button id="copy-fmt-toggle" class="copy-fmt-toggle" title="More formats" data-i18n-title="output.moreFormatsTitle">▾</button>
               <div id="copy-fmt-menu" class="copy-fmt-menu hidden">
-                <button class="copy-fmt-opt" data-fmt="text">Plain text</button>
-                <button class="copy-fmt-opt" data-fmt="html">HTML</button>
-                <button class="copy-fmt-opt" data-fmt="with-prompt">With prompt</button>
+                <button class="copy-fmt-opt" data-fmt="text" data-i18n="output.fmtText">Plain text</button>
+                <button class="copy-fmt-opt" data-fmt="html" data-i18n="output.fmtHtml">HTML</button>
+                <button class="copy-fmt-opt" data-fmt="with-prompt" data-i18n="output.fmtWithPrompt">With prompt</button>
               </div>
             </div>
           </div>
 
           <!-- Follow-up input — shown after first response -->
           <div id="followup-bar" class="followup-bar hidden">
-            <textarea id="followup-input" class="followup-input" placeholder="Ask a follow-up… (Enter to send)" rows="1"></textarea>
-            <button id="followup-btn" class="followup-btn" title="Send">
+            <textarea id="followup-input" class="followup-input" placeholder="Ask a follow-up… (Enter to send)" data-i18n-placeholder="output.followupPlaceholder" rows="1"></textarea>
+            <button id="followup-btn" class="followup-btn" title="Send" data-i18n-title="output.sendTitle">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
               </svg>
@@ -194,45 +204,45 @@
         <!-- ── View 3: Recipe Form (Create / Edit Single or Chain) (#view-form) ── -->
         <div id="view-form">
           <div class="section-header">
-            <span class="section-label" id="form-title">New Recipe</span>
-            <button class="back-btn" id="form-cancel-btn">✕ Cancel (Esc)</button>
+            <span class="section-label" id="form-title" data-i18n="form.newTitle">New Recipe</span>
+            <button class="back-btn" id="form-cancel-btn" data-i18n="form.cancelBtn">✕ Cancel (Esc)</button>
           </div>
 
           <div id="form-scroll">
             <div class="form-row">
-              <label class="form-label">Name <span class="required">*</span></label>
-              <input class="form-input" id="f-name" type="text" placeholder="e.g. Deep Bug Fix" />
+              <label class="form-label"><span data-i18n="form.nameLabel">Name</span> <span class="required">*</span></label>
+              <input class="form-input" id="f-name" type="text" placeholder="e.g. Deep Bug Fix" data-i18n-placeholder="form.namePlaceholder" />
             </div>
             <div class="form-row">
-              <label class="form-label">Description</label>
-              <input class="form-input" id="f-desc" type="text" placeholder="Short description shown in command list" />
+              <label class="form-label" data-i18n="form.descLabel">Description</label>
+              <input class="form-input" id="f-desc" type="text" placeholder="Short description shown in command list" data-i18n-placeholder="form.descPlaceholder" />
             </div>
 
             <!-- Recipe Type Toggle -->
             <div class="form-row">
-              <label class="form-label">Recipe Type</label>
+              <label class="form-label" data-i18n="form.typeLabel">Recipe Type</label>
               <div class="recipe-type-toggle">
-                <button type="button" class="type-tab-btn active" id="type-btn-single">📝 Single Prompt</button>
-                <button type="button" class="type-tab-btn" id="type-btn-chain">🔗 Prompt Chain (Pipeline)</button>
+                <button type="button" class="type-tab-btn active" id="type-btn-single" data-i18n="form.typeSingle">📝 Single Prompt</button>
+                <button type="button" class="type-tab-btn" id="type-btn-chain" data-i18n="form.typeChain">🔗 Prompt Chain (Pipeline)</button>
               </div>
             </div>
 
             <!-- ── Single Prompt Mode ── -->
             <div id="single-prompt-fields">
               <div class="form-row grow">
-                <label class="form-label">Template <span class="required">*</span>  <span class="form-hint">— use {{selection}} for clipboard text</span></label>
-                <textarea class="form-input form-textarea" id="f-template" placeholder="Summarize the following text concisely:&#10;&#10;{{selection}}"></textarea>
+                <label class="form-label"><span data-i18n="form.templateLabel">Template</span> <span class="required">*</span>  <span class="form-hint" data-i18n="form.templateHint">— use {{selection}} for clipboard text</span></label>
+                <textarea class="form-input form-textarea" id="f-template" placeholder="Summarize the following text concisely:&#10;&#10;{{selection}}" data-i18n-placeholder="form.templatePlaceholder"></textarea>
               </div>
               <div class="form-row">
-                <label class="form-label">Engine</label>
+                <label class="form-label" data-i18n="form.engineLabel">Engine</label>
                 <select class="form-input form-select" id="f-engine"></select>
               </div>
               <div class="form-row">
-                <label class="form-label">Parameters</label>
+                <label class="form-label" data-i18n="form.paramsLabel">Parameters</label>
                 <div class="form-checks">
-                  <label class="form-check"><input type="checkbox" value="tone" id="fc-tone" /> Style / Tone</label>
-                  <label class="form-check"><input type="checkbox" value="length" id="fc-length" /> Length</label>
-                  <label class="form-check"><input type="checkbox" value="complexity" id="fc-complexity" /> Complexity</label>
+                  <label class="form-check"><input type="checkbox" value="tone" id="fc-tone" /> <span data-i18n="form.paramTone">Style / Tone</span></label>
+                  <label class="form-check"><input type="checkbox" value="length" id="fc-length" /> <span data-i18n="form.paramLength">Length</span></label>
+                  <label class="form-check"><input type="checkbox" value="complexity" id="fc-complexity" /> <span data-i18n="form.paramComplexity">Complexity</span></label>
                 </div>
               </div>
             </div>
@@ -241,10 +251,10 @@
             <div id="chain-prompt-fields" class="hidden">
               <div class="chain-header-row">
                 <div>
-                  <span class="chain-section-title">Pipeline Steps</span>
-                  <span class="form-hint">— Runs sequential LCEL steps, passing previous step outputs forward</span>
+                  <span class="chain-section-title" data-i18n="form.chainTitle">Pipeline Steps</span>
+                  <span class="form-hint" data-i18n="form.chainHint">— Runs sequential LCEL steps, passing previous step outputs forward</span>
                 </div>
-                <button type="button" class="add-step-btn" id="add-step-btn">+ Add Step</button>
+                <button type="button" class="add-step-btn" id="add-step-btn" data-i18n="form.addStepBtn">+ Add Step</button>
               </div>
               <div id="steps-container" class="steps-container"></div>
             </div>
@@ -253,17 +263,17 @@
 
           <div class="form-actions">
             <div id="form-error" class="form-error"></div>
-            <button class="form-save-btn" id="form-save-btn">Save Recipe</button>
+            <button class="form-save-btn" id="form-save-btn" data-i18n="form.saveRecipe">Save Recipe</button>
           </div>
         </div>
 
         <!-- ── View 4: History (#view-history) ── -->
         <div id="view-history">
           <div class="section-header">
-            <span class="section-label">History</span>
+            <span class="section-label" data-i18n="history.title">History</span>
             <div style="display:flex;gap:8px;align-items:center">
-              <button class="danger-btn" id="history-clear-btn">Clear All</button>
-              <button class="back-btn" id="history-close-btn">✕ Close (Esc)</button>
+              <button class="danger-btn" id="history-clear-btn" data-i18n="history.clearAll">Clear All</button>
+              <button class="back-btn" id="history-close-btn" data-i18n="history.closeBtn">✕ Close (Esc)</button>
             </div>
           </div>
           <div id="history-list"></div>
@@ -272,62 +282,62 @@
         <!-- ── View 5: Settings (#view-settings) ── -->
         <div id="view-settings">
           <div class="section-header">
-            <span class="section-label">Settings</span>
-            <button class="back-btn" id="settings-close-btn">✕ Close (Esc)</button>
+            <span class="section-label" data-i18n="settings.title">Settings</span>
+            <button class="back-btn" id="settings-close-btn" data-i18n="settings.closeBtn">✕ Close (Esc)</button>
           </div>
 
           <!-- Tab bar -->
           <div class="settings-tabs">
-            <button class="settings-tab active" data-tab="engines">Engines</button>
-            <button class="settings-tab" data-tab="hotkeys">Hotkeys</button>
-            <button class="settings-tab" data-tab="appearance">Appearance</button>
-            <button class="settings-tab" data-tab="backup">Backup</button>
-            <button class="settings-tab" data-tab="about">About</button>
+            <button class="settings-tab active" data-tab="engines" data-i18n="settings.tabEngines">Engines</button>
+            <button class="settings-tab" data-tab="hotkeys" data-i18n="settings.tabHotkeys">Hotkeys</button>
+            <button class="settings-tab" data-tab="appearance" data-i18n="settings.tabAppearance">Appearance</button>
+            <button class="settings-tab" data-tab="backup" data-i18n="settings.tabBackup">Backup</button>
+            <button class="settings-tab" data-tab="about" data-i18n="settings.tabAbout">About</button>
           </div>
 
           <!-- ── Tab: Engines ── -->
           <div id="settings-tab-engines" class="settings-tab-panel active">
             <div class="settings-top-bar">
-              <p class="settings-desc">Configure your AI engine API keys and models.</p>
-              <button class="add-engine-btn" id="add-engine-btn">+ Add Engine</button>
+              <p class="settings-desc" data-i18n="engines.desc">Configure your AI engine API keys and models.</p>
+              <button class="add-engine-btn" id="add-engine-btn" data-i18n="engines.addBtn">+ Add Engine</button>
             </div>
 
             <div id="engine-list"></div>
 
             <div id="engine-form" class="engine-form hidden">
               <div class="engine-form-header">
-                <span id="engine-form-title">New Engine</span>
+                <span id="engine-form-title" data-i18n="engines.newTitle">New Engine</span>
                 <button class="icon-btn" id="engine-form-cancel">✕</button>
               </div>
               <div class="form-row">
-                <label class="form-label">ID <span class="required">*</span> <span class="form-hint">— unique slug, e.g. gemini-flash</span></label>
-                <input class="form-input" id="ef-id" type="text" placeholder="e.g. gemini-flash" autocomplete="off" />
+                <label class="form-label"><span data-i18n="engines.idLabel">ID</span> <span class="required">*</span> <span class="form-hint" data-i18n="engines.idHint">— unique slug, e.g. gemini-flash</span></label>
+                <input class="form-input" id="ef-id" type="text" placeholder="e.g. gemini-flash" data-i18n-placeholder="engines.idPlaceholder" autocomplete="off" />
               </div>
               <div class="form-row">
-                <label class="form-label">Provider <span class="required">*</span></label>
+                <label class="form-label"><span data-i18n="engines.providerLabel">Provider</span> <span class="required">*</span></label>
                 <select class="form-input form-select" id="ef-provider">
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
-                  <option value="ollama">Ollama (Local)</option>
+                  <option value="ollama" data-i18n="engines.providerOllama">Ollama (Local)</option>
                 </select>
               </div>
               <div class="form-row">
-                <label class="form-label">Display Name <span class="form-hint">— shown in response header</span></label>
-                <input class="form-input" id="ef-name" type="text" placeholder="e.g. Gemini Flash" autocomplete="off" />
+                <label class="form-label"><span data-i18n="engines.displayNameLabel">Display Name</span> <span class="form-hint" data-i18n="engines.displayNameHint">— shown in response header</span></label>
+                <input class="form-input" id="ef-name" type="text" placeholder="e.g. Gemini Flash" data-i18n-placeholder="engines.displayNamePlaceholder" autocomplete="off" />
               </div>
               <div class="form-row">
-                <label class="form-label">API Key</label>
+                <label class="form-label" data-i18n="engines.apiKeyLabel">API Key</label>
                 <input class="form-input" id="ef-key" type="password" placeholder="sk-..." autocomplete="off" />
               </div>
               <div class="form-row">
-                <label class="form-label">Model <span class="form-hint">— select a preset or type a custom name</span></label>
-                <input class="form-input" id="ef-model" type="text" placeholder="model-name" list="engine-model-list" autocomplete="off" />
+                <label class="form-label"><span data-i18n="engines.modelFormLabel">Model</span> <span class="form-hint" data-i18n="engines.modelHint">— select a preset or type a custom name</span></label>
+                <input class="form-input" id="ef-model" type="text" placeholder="model-name" data-i18n-placeholder="engines.modelPlaceholder" list="engine-model-list" autocomplete="off" />
                 <datalist id="engine-model-list"></datalist>
               </div>
               <div class="engine-form-footer">
                 <span id="engine-form-err" class="form-error"></span>
-                <button class="form-save-btn" id="engine-form-save">Save</button>
+                <button class="form-save-btn" id="engine-form-save" data-i18n="engines.saveBtn">Save</button>
               </div>
             </div>
 
@@ -336,26 +346,26 @@
 
           <!-- ── Tab: Hotkeys ── -->
           <div id="settings-tab-hotkeys" class="settings-tab-panel">
-            <p class="settings-desc">
+            <p class="settings-desc" data-i18n="hotkeys.desc">
               Global shortcut to show/hide this overlay from anywhere on your system.
             </p>
 
             <div class="hotkey-recorder-card">
-              <div class="hotkey-recorder-label">Trigger hotkey</div>
+              <div class="hotkey-recorder-label" data-i18n="hotkeys.label">Trigger hotkey</div>
               <div class="hotkey-recorder-row">
                 <div id="hotkey-display" class="hotkey-display">
                   <span id="hotkey-display-text">Alt+Space</span>
                 </div>
-                <button id="hotkey-record-btn" class="hotkey-record-btn">Change</button>
+                <button id="hotkey-record-btn" class="hotkey-record-btn" data-i18n="hotkeys.changeBtn">Change</button>
               </div>
               <div id="hotkey-recording-hint" class="hotkey-recording-hint hidden">
-                Press your key combination… <span class="hotkey-hint-esc">(Esc to cancel)</span>
+                <span data-i18n="hotkeys.recordingPrompt">Press your key combination…</span> <span class="hotkey-hint-esc" data-i18n="hotkeys.recordingEsc">(Esc to cancel)</span>
               </div>
             </div>
 
             <div class="hotkey-how-row">
               <span class="hotkey-how-icon">💡</span>
-              <span class="hotkey-how-text">Press the hotkey anywhere → overlay opens, clipboard is read automatically.</span>
+              <span class="hotkey-how-text" data-i18n="hotkeys.howText">Press the hotkey anywhere → overlay opens, clipboard is read automatically.</span>
             </div>
 
             <div id="hotkey-msg" class="settings-msg"></div>
@@ -363,14 +373,25 @@
 
           <!-- ── Tab: Appearance ── -->
           <div id="settings-tab-appearance" class="settings-tab-panel">
-            <p class="settings-desc">Customize theme palette, transparency, and background wallpaper.</p>
+            <p class="settings-desc" data-i18n="appearance.desc">Customize language, theme palette, transparency, and background wallpaper.</p>
+
+            <!-- Language Selector -->
+            <div class="appearance-section">
+              <div class="appearance-section-header">
+                <span class="appearance-section-label" data-i18n="appearance.languageLabel">Language</span>
+              </div>
+              <div class="lang-chips">
+                <button type="button" class="lang-chip" data-lang="en">🇬🇧 English</button>
+                <button type="button" class="lang-chip" data-lang="vi">🇻🇳 Tiếng Việt</button>
+              </div>
+            </div>
 
             <!-- Theme Chips -->
             <div class="appearance-section">
               <div class="appearance-section-header">
-                <span class="appearance-section-label">Color Theme</span>
+                <span class="appearance-section-label" data-i18n="appearance.colorThemeLabel">Color Theme</span>
               </div>
-              <div class="theme-group-label">Dark</div>
+              <div class="theme-group-label" data-i18n="appearance.darkGroup">Dark</div>
               <div class="theme-chips">
                 <button class="theme-chip active" data-theme="ghostty-default">Ghostty</button>
                 <button class="theme-chip" data-theme="catppuccin">Catppuccin</button>
@@ -379,7 +400,7 @@
                 <button class="theme-chip" data-theme="dracula">Dracula</button>
                 <button class="theme-chip" data-theme="nord">Nord</button>
               </div>
-              <div class="theme-group-label">Light</div>
+              <div class="theme-group-label" data-i18n="appearance.lightGroup">Light</div>
               <div class="theme-chips">
                 <button class="theme-chip" data-theme="catppuccin-latte">Latte</button>
                 <button class="theme-chip" data-theme="tokyo-day">Tokyo Day</button>
@@ -390,11 +411,11 @@
 
             <!-- Opacity & Blur Sliders -->
             <div class="appearance-section">
-              <div class="appearance-section-label">Transparency &amp; Frosted Glass (Ghostty Style)</div>
+              <div class="appearance-section-label" data-i18n="appearance.transparencyLabel">Transparency &amp; Frosted Glass (Ghostty Style)</div>
 
               <div class="slider-row">
                 <div class="slider-label-row">
-                  <span class="slider-title">Background Opacity</span>
+                  <span class="slider-title" data-i18n="appearance.bgOpacity">Background Opacity</span>
                   <span class="slider-value" id="opacity-val-label">88%</span>
                 </div>
                 <input type="range" id="opacity-slider" class="appearance-slider" min="0" max="100" step="1" value="88" />
@@ -402,7 +423,7 @@
 
               <div class="slider-row">
                 <div class="slider-label-row">
-                  <span class="slider-title">Wallpaper Blur</span>
+                  <span class="slider-title" data-i18n="appearance.wallpaperBlur">Wallpaper Blur</span>
                   <span class="slider-value" id="bg-blur-val-label">8px</span>
                 </div>
                 <input type="range" id="bg-blur-slider" class="appearance-slider" min="0" max="32" step="1" value="8" />
@@ -412,22 +433,22 @@
             <!-- Background Wallpaper -->
             <div class="appearance-section">
               <div class="appearance-section-header">
-                <span class="appearance-section-label">Background Wallpaper</span>
-                <button type="button" id="bg-clear-btn" class="bg-clear-btn hidden">✕ Remove</button>
+                <span class="appearance-section-label" data-i18n="appearance.wallpaperLabel">Background Wallpaper</span>
+                <button type="button" id="bg-clear-btn" class="bg-clear-btn hidden" data-i18n="appearance.removeBg">✕ Remove</button>
               </div>
 
               <!-- Upload or URL -->
               <div class="bg-controls-row">
                 <input type="file" id="bg-file-input" accept="image/*" style="display:none" />
-                <button type="button" id="bg-upload-btn" class="backup-btn-action secondary">🖼 Upload Image…</button>
-                <input type="text" id="bg-url-input" class="form-input bg-url-input" placeholder="Or paste image URL (https://…)" autocomplete="off" />
-                <button type="button" id="bg-url-apply-btn" class="backup-btn-action">Apply</button>
+                <button type="button" id="bg-upload-btn" class="backup-btn-action secondary" data-i18n="appearance.uploadImg">🖼 Upload Image…</button>
+                <input type="text" id="bg-url-input" class="form-input bg-url-input" placeholder="Or paste image URL (https://…)" data-i18n-placeholder="appearance.urlPlaceholder" autocomplete="off" />
+                <button type="button" id="bg-url-apply-btn" class="backup-btn-action" data-i18n="appearance.applyBtn">Apply</button>
               </div>
 
               <!-- Built-in Preset Wallpapers -->
               <div class="bg-presets-row">
-                <span class="bg-presets-label">Presets:</span>
-                <button type="button" class="bg-preset-chip active" data-bg-preset="none">None</button>
+                <span class="bg-presets-label" data-i18n="appearance.presetsLabel">Presets:</span>
+                <button type="button" class="bg-preset-chip active" data-bg-preset="none" data-i18n="appearance.presetNone">None</button>
                 <button type="button" class="bg-preset-chip" data-bg-preset="catppuccin-aurora">Catppuccin Aurora</button>
                 <button type="button" class="bg-preset-chip" data-bg-preset="tokyo-cyber">Tokyo Cyber</button>
                 <button type="button" class="bg-preset-chip" data-bg-preset="rose-dusk">Rosé Dusk</button>
@@ -438,23 +459,23 @@
 
           <!-- ── Tab: Backup ── -->
           <div id="settings-tab-backup" class="settings-tab-panel">
-            <p class="settings-desc">Export or import your prompt recipes.</p>
+            <p class="settings-desc" data-i18n="backup.desc">Export or import your prompt recipes.</p>
 
             <div class="backup-section">
-              <div class="backup-label">Export Data</div>
-              <p class="backup-hint">Download all your prompt recipes as a JSON backup file.</p>
-              <button id="backup-export-btn" class="backup-btn-action">Export to JSON</button>
+              <div class="backup-label" data-i18n="backup.exportLabel">Export Data</div>
+              <p class="backup-hint" data-i18n="backup.exportHint">Download all your prompt recipes as a JSON backup file.</p>
+              <button id="backup-export-btn" class="backup-btn-action" data-i18n="backup.exportBtn">Export to JSON</button>
             </div>
 
             <div class="backup-section">
-              <div class="backup-label">Import Data</div>
-              <p class="backup-hint">Import prompt recipes from a JSON backup file.</p>
+              <div class="backup-label" data-i18n="backup.importLabel">Import Data</div>
+              <p class="backup-hint" data-i18n="backup.importHint">Import prompt recipes from a JSON backup file.</p>
               <div class="import-controls">
                 <input type="file" id="backup-import-file" accept=".json,.csv" style="display: none;" />
-                <button id="backup-import-btn" class="backup-btn-action secondary">Choose File</button>
-                <span id="import-file-name" class="import-file-name">No file selected</span>
+                <button id="backup-import-btn" class="backup-btn-action secondary" data-i18n="backup.chooseFile">Choose File</button>
+                <span id="import-file-name" class="import-file-name" data-i18n="backup.noFile">No file selected</span>
               </div>
-              <button id="backup-import-submit-btn" class="backup-btn-action" style="margin-top: 10px;" disabled>Import Data</button>
+              <button id="backup-import-submit-btn" class="backup-btn-action" style="margin-top: 10px;" disabled data-i18n="backup.importBtn">Import Data</button>
             </div>
 
             <div id="backup-msg" class="settings-msg" style="margin-top: 10px;"></div>
@@ -463,36 +484,36 @@
           <!-- ── Tab: About ── -->
           <div id="settings-tab-about" class="settings-tab-panel">
             <div class="about-logo">
-              <div class="about-icon">✦</div>
+              <img src="icon.png" alt="Promptly" class="about-icon-img" />
               <div class="about-app-name">Promptly</div>
-              <div class="about-version" id="about-version">v0.2.0 — Command Palette Edition</div>
+              <div class="about-version" id="about-version" data-i18n="about.version">v0.2.0 — Command Palette Edition</div>
             </div>
 
-            <p class="about-desc">
+            <p class="about-desc" data-i18n="about.desc">
               A keyboard-first AI Command Palette overlay for running single &amp; chained prompt recipes
               against clipboard content — right from any app, without switching windows.
             </p>
 
             <div class="about-features">
               <div class="about-feature-row">
-                <span>Keyboard-first Command Palette UX (↑↓ navigate, ↵ run, Tab edit)</span>
+                <span data-i18n="about.feature1">Keyboard-first Command Palette UX (↑↓ navigate, ↵ run, Tab edit)</span>
               </div>
               <div class="about-feature-row">
-                <span>Reads clipboard automatically on global hotkey trigger</span>
+                <span data-i18n="about.feature2">Reads clipboard automatically on global hotkey trigger</span>
               </div>
               <div class="about-feature-row">
-                <span>Multi-step LCEL Prompt Chains &amp; real-time streaming</span>
+                <span data-i18n="about.feature3">Multi-step LCEL Prompt Chains &amp; real-time streaming</span>
               </div>
               <div class="about-feature-row">
-                <span>Supports Google Gemini, OpenAI, Claude &amp; local Ollama</span>
+                <span data-i18n="about.feature4">Supports Google Gemini, OpenAI, Claude &amp; local Ollama</span>
               </div>
               <div class="about-feature-row">
-                <span>Local-first SQLite storage — privacy-focused</span>
+                <span data-i18n="about.feature5">Local-first SQLite storage — privacy-focused</span>
               </div>
             </div>
 
             <div class="about-stack">
-              <span class="about-stack-label">Built with</span>
+              <span class="about-stack-label" data-i18n="about.builtWith">Built with</span>
               <span class="about-chip">Tauri v2</span>
               <span class="about-chip">Rust</span>
               <span class="about-chip">LangChain</span>
@@ -508,7 +529,7 @@
     <div id="palette-footer" class="palette-footer">
       <div class="footer-left">
         <span class="footer-engine-dot"></span>
-        <span id="footer-status-text">Promptly Ready</span>
+        <span id="footer-status-text" data-i18n="footer.ready">Promptly Ready</span>
       </div>
       <div class="footer-right" id="footer-shortcuts">
         <span class="footer-sc"><kbd>↑↓</kbd> Navigate</span>
@@ -522,10 +543,10 @@
     <!-- Delete confirmation modal -->
     <div id="delete-modal" class="modal-overlay">
       <div class="modal-box">
-        <p class="modal-text">Delete <strong id="delete-modal-name"></strong>?</p>
+        <p class="modal-text"><span data-i18n="modal.deletePrefix">Delete </span><strong id="delete-modal-name"></strong><span data-i18n="modal.deleteSuffix">?</span></p>
         <div class="modal-actions">
-          <button class="modal-btn modal-cancel" id="delete-modal-cancel">Cancel</button>
-          <button class="modal-btn modal-danger" id="delete-modal-confirm">Delete</button>
+          <button class="modal-btn modal-cancel" id="delete-modal-cancel" data-i18n="modal.cancel">Cancel</button>
+          <button class="modal-btn modal-danger" id="delete-modal-confirm" data-i18n="modal.delete">Delete</button>
         </div>
       </div>
     </div>

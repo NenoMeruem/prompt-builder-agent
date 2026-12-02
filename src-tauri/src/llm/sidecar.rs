@@ -133,6 +133,29 @@ pub fn parse_sse_buffer(
                             event_type: Some("done".into()),
                         });
                     }
+                    "tool_call" => {
+                        // graph_runner.py emits an accompanying `status` event ("Executing tool: ...")
+                        // right after `tool_call`, so skip duplicating it here.
+                    }
+                    "tool_result" => {
+                        // Agent tool completion — emit as status (never appended to chat response text)
+                        let msg = parsed.get("name")
+                            .and_then(|v| v.as_str())
+                            .map(|n| format!("Tool {} completed", n))
+                            .unwrap_or_default();
+                        if !msg.is_empty() {
+                            chunks.push(Chunk {
+                                text: msg,
+                                done: false,
+                                error: None,
+                                step_id,
+                                step_index,
+                                total_steps,
+                                step_name,
+                                event_type: Some("status".into()),
+                            });
+                        }
+                    }
                     _ => {
                         // Fallback for default or unhandled events with a "text" field
                         if let Some(t) = parsed.get("text").and_then(|v| v.as_str()) {
@@ -210,24 +233,25 @@ impl LlmClient for SidecarClient {
         } else {
 
             // Multi-turn chat / agent execution
+            // Separate the latest user message as `prompt` and keep earlier turns in `history`
+            // so the agent doesn't receive the same user prompt twice.
+            let last_user_idx = req.messages.iter().rposition(|m| m.role == "user");
+            let last_user_prompt = last_user_idx
+                .map(|idx| req.messages[idx].content.clone())
+                .unwrap_or_else(|| req.prompt.clone());
+
             let history_json: Vec<serde_json::Value> = req
                 .messages
                 .iter()
-                .map(|m| {
+                .enumerate()
+                .filter(|(idx, _)| Some(*idx) != last_user_idx)
+                .map(|(_, m)| {
                     json!({
                         "role": m.role,
                         "content": m.content
                     })
                 })
                 .collect();
-
-            let last_user_prompt = req
-                .messages
-                .iter()
-                .rev()
-                .find(|m| m.role == "user")
-                .map(|m| m.content.clone())
-                .unwrap_or_else(|| req.prompt.clone());
 
             json!({
                 "prompt": last_user_prompt,
@@ -346,5 +370,29 @@ mod tests {
         assert_eq!(chunks[0].text, "Hello World");
         assert!(!chunks[0].done);
         assert!(chunks[1].done);
+    }
+
+    #[test]
+    fn parse_sse_buffer_separates_status_and_tool_events_from_chunks() {
+        let mut buffer = concat!(
+            "event: status\ndata: {\"message\": \"Initializing autonomous agent...\"}\n\n",
+            "event: tool_call\ndata: {\"name\": \"run_shell_command\", \"args\": {}}\n\n",
+            "event: status\ndata: {\"message\": \"Executing tool: run_shell_command...\"}\n\n",
+            "event: tool_result\ndata: {\"name\": \"run_shell_command\", \"result\": \"ok\"}\n\n",
+            "event: chunk\ndata: {\"text\": \"Final answer\"}\n\n",
+            "event: done\ndata: {}\n\n",
+        ).to_string();
+        let mut current_event = "message".to_string();
+        let chunks = parse_sse_buffer(&mut buffer, &mut current_event);
+
+        // tool_call is skipped (no duplicate with "Executing tool..."), leaving:
+        // 3 status chunks + 1 content chunk + 1 done chunk = 5 chunks
+        assert_eq!(chunks.len(), 5);
+        assert_eq!(chunks[0].event_type.as_deref(), Some("status"));
+        assert_eq!(chunks[1].event_type.as_deref(), Some("status"));
+        assert_eq!(chunks[2].event_type.as_deref(), Some("status"));
+        assert_eq!(chunks[3].event_type.as_deref(), Some("chunk"));
+        assert_eq!(chunks[3].text, "Final answer");
+        assert!(chunks[4].done);
     }
 }

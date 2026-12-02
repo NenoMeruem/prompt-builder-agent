@@ -107,8 +107,17 @@ def run_shell_command(command: str) -> str:
             text=True,
             timeout=15,
         )
-        output = res.stdout if res.stdout else res.stderr
-        return output.strip() if output else "[Command completed with no output]"
+        stdout = (res.stdout or "").strip()
+        stderr = (res.stderr or "").strip()
+        if res.returncode != 0:
+            parts = [f"Exit code {res.returncode}"]
+            if stdout:
+                parts.append(f"stdout:\n{stdout}")
+            if stderr:
+                parts.append(f"stderr:\n{stderr}")
+            return "\n".join(parts)
+        output = stdout if stdout else stderr
+        return output if output else "[Command completed with no output]"
     except subprocess.TimeoutExpired:
         return "Error: Command timed out after 15 seconds."
     except Exception as e:

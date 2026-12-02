@@ -34,9 +34,12 @@ async def run_agent_graph_stream(
     )
 
     system_instruction = (
-        "You are Promptly, an autonomous AI desktop co-pilot. "
-        "You have access to tools for web search, reading local files, math calculation, and shell commands. "
-        "Think step-by-step. Use tools when needed to gather facts before providing your final answer. "
+        "You are Promptly, a helpful AI desktop assistant. "
+        "Answer directly whenever you can reason, explain, translate, write, or calculate from context without tools. "
+        "ONLY call tools (web search, local file read, shell command) when the user explicitly asks to run a command, "
+        "inspect a local file, or look up live/external information you do not know. "
+        "Do not call run_shell_command unnecessarily, and if a tool fails or returns no useful result, "
+        "do not retry it repeatedly—explain clearly and provide your best direct answer. "
         "Format responses cleanly in Markdown."
     )
 
@@ -47,9 +50,17 @@ async def run_agent_graph_stream(
         prompt=system_instruction,
     )
 
-    # 3. Format Message History
+    # 3. Format Message History (avoid duplicating the latest user prompt)
     messages = []
-    for msg in request.history:
+    history_items = list(request.history)
+    if (
+        history_items
+        and history_items[-1].role == "user"
+        and history_items[-1].content.strip() == request.prompt.strip()
+    ):
+        history_items = history_items[:-1]
+
+    for msg in history_items:
         if msg.role in ["assistant", "model"]:
             messages.append(AIMessage(content=msg.content))
         elif msg.role == "system":
@@ -62,9 +73,12 @@ async def run_agent_graph_stream(
     # 4. Stream Agent Execution
     yield {"event": "status", "data": {"message": "Agent thinking & planning..."}}
 
+    recursion_limit = max(4, (request.max_iterations or 6) * 2 + 2)
+
     try:
         async for chunk in agent_executor.astream(
             {"messages": messages},
+            config={"recursion_limit": recursion_limit},
             stream_mode="updates",
         ):
             # Inspect node outputs from LangGraph state transitions
@@ -89,20 +103,48 @@ async def run_agent_graph_stream(
 
                         # Case B: Tool execution completed
                         elif getattr(m, "type", "") == "tool" or m.__class__.__name__ == "ToolMessage":
+                            tool_content = m.content
+                            if isinstance(tool_content, list):
+                                tool_content = "".join(
+                                    b.get("text", "") if isinstance(b, dict) else str(b)
+                                    for b in tool_content
+                                )
                             yield {
                                 "event": "tool_result",
                                 "data": {
                                     "name": getattr(m, "name", "tool"),
-                                    "result": m.content,
+                                    "result": tool_content,
                                 },
                             }
 
                         # Case C: Final response message from agent
                         elif isinstance(m, AIMessage) and m.content:
-                            content_str = str(m.content)
-                            yield {"event": "chunk", "data": {"text": content_str}}
+                            # m.content can be a string or a list of content blocks
+                            # (e.g. [{'type': 'text', 'text': '...', 'extras': {...}}])
+                            raw = m.content
+                            if isinstance(raw, list):
+                                # Extract text from each content block
+                                parts = []
+                                for block in raw:
+                                    if isinstance(block, dict):
+                                        parts.append(block.get("text", ""))
+                                    elif isinstance(block, str):
+                                        parts.append(block)
+                                content_str = "".join(parts)
+                            else:
+                                content_str = str(raw)
+                            if content_str:
+                                yield {"event": "chunk", "data": {"text": content_str}}
 
         yield {"event": "done", "data": {"status": "completed"}}
 
     except Exception as e:
-        yield {"event": "error", "data": {"message": f"Agent error: {str(e)}"}}
+        if type(e).__name__ == "GraphRecursionError":
+            yield {
+                "event": "error",
+                "data": {
+                    "message": "Agent reached the maximum tool-call iteration limit without producing a final answer."
+                },
+            }
+        else:
+            yield {"event": "error", "data": {"message": f"Agent error: {str(e)}"}}

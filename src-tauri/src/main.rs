@@ -10,7 +10,7 @@ mod storage;
 
 use config::{
     get_engine_api_key, get_engine_model, get_engine_timeout_secs, get_hotkey,
-    load_config, save_config, AppConfig,
+    get_language as config_get_language, load_config, normalize_language, save_config, AppConfig,
 };
 use models::{Chunk, LlmRequest, Message, RunRecord};
 use storage::{
@@ -37,9 +37,24 @@ use llm::{
 // App State — stored in Tauri's managed state
 // ---------------------------------------------------------------------------
 
+pub struct TrayMenuItems {
+    pub show: tauri::menu::MenuItem<tauri::Wry>,
+    pub history: tauri::menu::MenuItem<tauri::Wry>,
+    pub quit: tauri::menu::MenuItem<tauri::Wry>,
+}
+
 pub struct AppState {
     pub db: Mutex<Connection>,
     pub config: Mutex<AppConfig>,
+    pub tray_items: Mutex<Option<TrayMenuItems>>,
+}
+
+fn tray_labels(lang: &str) -> (&'static str, &'static str, &'static str) {
+    if lang == "vi" {
+        ("Hiện / Ẩn Promptly", "Xem lịch sử", "Thoát hoàn toàn")
+    } else {
+        ("Show / Toggle Promptly", "Show History", "Force Quit")
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -351,7 +366,12 @@ async fn send_chat(
         while let Some(chunk) = rx.recv().await {
             if let Some(err) = &chunk.error {
                 app_clone.emit("error", err.clone()).ok();
+                app_clone.emit("done", ()).ok();
                 break;
+            }
+            if chunk.event_type.as_deref() == Some("status") {
+                app_clone.emit("status", &chunk).ok();
+                continue;
             }
             if !chunk.text.is_empty() {
                 response_buf.push_str(&chunk.text);
@@ -636,6 +656,35 @@ fn set_hotkey(
     Ok(())
 }
 
+/// Returns the configured UI language ("en" or "vi"), or null if unset.
+#[tauri::command]
+fn get_language(state: State<'_, AppState>) -> Option<String> {
+    let cfg = state.config.lock().unwrap();
+    config_get_language(&cfg)
+}
+
+/// Persists the selected UI language and updates the native system tray menu labels.
+#[tauri::command]
+fn set_language(state: State<'_, AppState>, language: String) -> Result<String, String> {
+    let normalized = normalize_language(&language);
+    {
+        let mut cfg = state.config.lock().unwrap();
+        cfg.ui.language = Some(normalized.clone());
+        save_config(&cfg)?;
+    }
+
+    if let Ok(guard) = state.tray_items.lock() {
+        if let Some(items) = guard.as_ref() {
+            let (show_lbl, history_lbl, quit_lbl) = tray_labels(&normalized);
+            items.show.set_text(show_lbl).ok();
+            items.history.set_text(history_lbl).ok();
+            items.quit.set_text(quit_lbl).ok();
+        }
+    }
+
+    Ok(normalized)
+}
+
 /// Read clipboard text — called by JS on startup to pre-populate the selection field.
 #[tauri::command]
 fn get_clipboard(app: AppHandle) -> String {
@@ -717,7 +766,15 @@ fn import_data(state: State<'_, AppState>, json_content: String) -> Result<Strin
             imported += 1;
         }
     }
-    Ok(format!("Imported {} recipe(s)", imported))
+    let lang = {
+        let cfg = state.config.lock().unwrap();
+        config_get_language(&cfg).unwrap_or_else(|| config::DEFAULT_LANGUAGE.into())
+    };
+    if lang == "vi" {
+        Ok(format!("Đã nhập {} công thức", imported))
+    } else {
+        Ok(format!("Imported {} recipe(s)", imported))
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -733,6 +790,7 @@ fn main() {
     let state = AppState {
         db: Mutex::new(conn),
         config: Mutex::new(cfg),
+        tray_items: Mutex::new(None),
     };
 
     tauri::Builder::default()
@@ -813,15 +871,30 @@ fn main() {
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 
-            let show_i = MenuItem::with_id(app, "show", "Show / Toggle Promptly", true, None::<&str>)?;
-            let history_i = MenuItem::with_id(app, "history", "Show History", true, None::<&str>)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Force Quit", true, None::<&str>)?;
+            let init_lang = {
+                let app_state = app.state::<AppState>();
+                let cfg_guard = app_state.config.lock().unwrap();
+                config_get_language(&cfg_guard).unwrap_or_else(|| config::DEFAULT_LANGUAGE.into())
+            };
+            let (show_lbl, history_lbl, quit_lbl) = tray_labels(&init_lang);
+
+            let show_i = MenuItem::with_id(app, "show", show_lbl, true, None::<&str>)?;
+            let history_i = MenuItem::with_id(app, "history", history_lbl, true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", quit_lbl, true, None::<&str>)?;
 
             let tray_menu = Menu::with_items(app, &[&show_i, &history_i, &quit_i])?;
 
-            let mut tray_builder = TrayIconBuilder::new()
+            if let Ok(mut guard) = app.state::<AppState>().tray_items.lock() {
+                *guard = Some(TrayMenuItems {
+                    show: show_i,
+                    history: history_i,
+                    quit: quit_i,
+                });
+            }
+
+            let tray_builder = TrayIconBuilder::new()
                 .tooltip("Promptly")
-                .icon(tauri::include_image!("icons/trayTemplate.png"))
+                .icon(tauri::include_image!("icons/trayIcon.png"))
                 .menu(&tray_menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
@@ -847,10 +920,6 @@ fn main() {
                     }
                     _ => {}
                 });
-
-            // Tell macOS to treat this as a template image (auto adapts to dark/light mode)
-            #[cfg(target_os = "macos")]
-            { tray_builder = tray_builder.icon_as_template(true); }
 
             tray_builder
                 .on_tray_icon_event(|tray, event| {
@@ -901,6 +970,8 @@ fn main() {
             clear_history,
             get_hotkey_cmd,
             set_hotkey,
+            get_language,
+            set_language,
             get_clipboard,
             hide_window,
             resize_window,

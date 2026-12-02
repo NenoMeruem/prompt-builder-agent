@@ -1,3 +1,5 @@
+import { t, getLang, setLang, applyTranslations, normalizeLang } from './i18n.js';
+
 // Tauri API — use window.__TAURI__ (Tauri v2 plain HTML, no bundler)
 const _tauri = window.__TAURI__;
 const invoke = _tauri
@@ -61,47 +63,47 @@ const ENGINE_MODELS = {
 const QUICK_ACTIONS = [
   {
     id: 'qa_new_recipe',
-    name: 'Create New Recipe',
-    desc: 'Build a single prompt template or multi-step LCEL pipeline',
+    nameKey: 'qa.newRecipe.name',
+    descKey: 'qa.newRecipe.desc',
     icon: '➕',
     kbd: '⌘N',
-    keywords: 'new add create recipe chain pipeline template',
+    keywords: 'new add create recipe chain pipeline template tao cong thuc moi chuoi',
     run: () => openCreateForm(),
   },
   {
     id: 'qa_edit_context',
-    name: 'Edit Selection / Clipboard Text',
-    desc: 'Expand or edit the text injected into {{selection}}',
+    nameKey: 'qa.editContext.name',
+    descKey: 'qa.editContext.desc',
     icon: '📝',
     kbd: 'Tab',
-    keywords: 'clipboard selection context input text paste edit',
+    keywords: 'clipboard selection context input text paste edit sua van ban dau vao',
     run: () => toggleContextDrawer(true, true),
   },
   {
     id: 'qa_history',
-    name: 'View Run History',
-    desc: 'Browse past prompt executions and multi-turn threads',
+    nameKey: 'qa.history.name',
+    descKey: 'qa.history.desc',
     icon: '🕒',
     kbd: '⌘Y',
-    keywords: 'history log past runs conversations threads',
+    keywords: 'history log past runs conversations threads lich su chay hoi thoai',
     run: () => { showView('history'); loadHistory(); },
   },
   {
     id: 'qa_settings',
-    name: 'AI Engines & Settings',
-    desc: 'Configure API keys, models, global hotkey, and backup',
+    nameKey: 'qa.settings.name',
+    descKey: 'qa.settings.desc',
     icon: '⚙️',
     kbd: '⌘,',
-    keywords: 'settings config engines api key model hotkey theme backup',
+    keywords: 'settings config engines api key model hotkey theme backup cai dat cau hinh phim tat sao luu',
     run: () => openSettingsView(),
   },
   {
     id: 'qa_appearance',
-    name: 'Theme, Opacity & Wallpaper',
-    desc: 'Switch between Catppuccin, Tokyo Night, Rosé Pine, Dracula, custom background & opacity',
+    nameKey: 'qa.appearance.name',
+    descKey: 'qa.appearance.desc',
     icon: '🎨',
     kbd: '⌘T',
-    keywords: 'theme catppuccin tokyo night rose pine dracula wallpaper background image opacity blur appearance',
+    keywords: 'theme catppuccin tokyo night rose pine dracula wallpaper background image opacity blur appearance giao dien hinh nen do mo ngon ngu',
     run: async () => {
       await openSettingsView();
       switchSettingsTab('appearance');
@@ -109,12 +111,21 @@ const QUICK_ACTIONS = [
   },
   {
     id: 'qa_theme_dark',
-    name: 'Next Theme',
-    desc: 'Cycle through available color themes',
+    nameKey: 'qa.nextTheme.name',
+    descKey: 'qa.nextTheme.desc',
     icon: '🎨',
     kbd: '⌘D',
-    keywords: 'dark light mode theme appearance color next',
+    keywords: 'dark light mode theme appearance color next doi bang mau giao dien sang toi',
     run: () => { const cur = VALID_THEMES.indexOf(document.documentElement.dataset.theme); applyTheme(VALID_THEMES[(cur + 1) % VALID_THEMES.length]); },
+  },
+  {
+    id: 'qa_switch_lang',
+    nameKey: 'qa.switchLang.name',
+    descKey: 'qa.switchLang.desc',
+    icon: '🌐',
+    kbd: '⌘L',
+    keywords: 'language lang vietnamese english tieng viet tieng anh ngon ngu locale i18n en vi',
+    run: () => toggleLanguage(),
   },
 ];
 
@@ -159,7 +170,7 @@ const viewOutput        = document.getElementById('view-output');
 const viewForm          = document.getElementById('view-form');
 const viewSettings      = document.getElementById('view-settings');
 const viewHistory       = document.getElementById('view-history');
-const settingsBtn       = document.querySelector('.hbtn[title^="Settings"]');
+const settingsBtn       = document.getElementById('settings-btn');
 const settingsCloseBtn  = document.getElementById('settings-close-btn');
 const settingsMsg       = document.getElementById('settings-msg');
 const footerStatusText  = document.getElementById('footer-status-text');
@@ -347,41 +358,43 @@ function updateFooterBar() {
       const eng = activeRecipe.engine || Object.keys(engineConfigs)[0] || 'gemini';
       const engName = engineConfigs[eng]?.name || capitalize(eng);
       const isChain = Array.isArray(activeRecipe.steps) && activeRecipe.steps.length > 0;
-      const modeLabel = isChain ? `Pipeline (${activeRecipe.steps.length} steps)` : engName;
+      const modeLabel = isChain ? t('footer.pipelineMode', { count: activeRecipe.steps.length }) : engName;
       footerStatusText.textContent = `${activeRecipe.name} • ${modeLabel}`;
     } else {
-      footerStatusText.textContent = 'Select a recipe or command';
+      footerStatusText.textContent = t('footer.selectPrompt');
     }
     footerShortcuts.innerHTML = `
-      <span class="footer-sc"><kbd>↑↓</kbd> Navigate</span>
-      <span class="footer-sc"><kbd>↵</kbd> Run</span>
-      <span class="footer-sc"><kbd>Tab</kbd> Context</span>
-      <span class="footer-sc"><kbd>⌘E</kbd> Edit</span>
-      <span class="footer-sc"><kbd>Esc</kbd> Close</span>
+      <span class="footer-sc"><kbd>↑↓</kbd> ${escapeHtml(t('footer.scNavigate'))}</span>
+      <span class="footer-sc"><kbd>↵</kbd> ${escapeHtml(t('footer.scRun'))}</span>
+      <span class="footer-sc"><kbd>Tab</kbd> ${escapeHtml(t('footer.scContext'))}</span>
+      <span class="footer-sc"><kbd>⌘E</kbd> ${escapeHtml(t('footer.scEdit'))}</span>
+      <span class="footer-sc"><kbd>Esc</kbd> ${escapeHtml(t('footer.scClose'))}</span>
     `;
   } else if (currentView === 'output') {
     const eng = conversationEngine || activeRecipe?.engine || 'AI';
-    footerStatusText.textContent = `Streaming Response • ${engineConfigs[eng]?.name || eng}`;
+    footerStatusText.textContent = t('footer.streaming', { engine: engineConfigs[eng]?.name || eng });
     footerShortcuts.innerHTML = `
-      <span class="footer-sc"><kbd>↵</kbd> Follow-up</span>
-      <span class="footer-sc"><kbd>⌘C</kbd> Copy</span>
-      <span class="footer-sc"><kbd>Esc</kbd> Back</span>
+      <span class="footer-sc"><kbd>↵</kbd> ${escapeHtml(t('footer.scFollowup'))}</span>
+      <span class="footer-sc"><kbd>⌘C</kbd> ${escapeHtml(t('footer.scCopy'))}</span>
+      <span class="footer-sc"><kbd>Esc</kbd> ${escapeHtml(t('footer.scBack'))}</span>
     `;
   } else if (currentView === 'form') {
-    footerStatusText.textContent = editingRecipe ? `Editing: ${editingRecipe.name}` : 'Creating New Recipe';
+    footerStatusText.textContent = editingRecipe
+      ? t('footer.editing', { name: editingRecipe.name })
+      : t('footer.creating');
     footerShortcuts.innerHTML = `
-      <span class="footer-sc"><kbd>Esc</kbd> Cancel</span>
+      <span class="footer-sc"><kbd>Esc</kbd> ${escapeHtml(t('footer.scCancel'))}</span>
     `;
   } else if (currentView === 'history') {
-    footerStatusText.textContent = 'Execution History';
+    footerStatusText.textContent = t('footer.history');
     footerShortcuts.innerHTML = `
-      <span class="footer-sc"><kbd>Click</kbd> Expand</span>
-      <span class="footer-sc"><kbd>Esc</kbd> Back</span>
+      <span class="footer-sc"><kbd>${escapeHtml(t('footer.scClick'))}</kbd> ${escapeHtml(t('footer.scExpand'))}</span>
+      <span class="footer-sc"><kbd>Esc</kbd> ${escapeHtml(t('footer.scBack'))}</span>
     `;
   } else if (currentView === 'settings') {
-    footerStatusText.textContent = 'Promptly Settings';
+    footerStatusText.textContent = t('footer.settings');
     footerShortcuts.innerHTML = `
-      <span class="footer-sc"><kbd>Esc</kbd> Back</span>
+      <span class="footer-sc"><kbd>Esc</kbd> ${escapeHtml(t('footer.scBack'))}</span>
     `;
   }
 }
@@ -393,7 +406,7 @@ function toggleContextDrawer(forceOpen, focusTextarea = false) {
   if (contextDrawer) contextDrawer.classList.toggle('hidden', !isContextDrawerOpen);
   if (contextPill) contextPill.classList.toggle('open', isContextDrawerOpen);
   if (contextToggleBtn) {
-    contextToggleBtn.textContent = isContextDrawerOpen ? 'Hide Text ▴' : 'Edit Text ▾';
+    contextToggleBtn.textContent = isContextDrawerOpen ? t('context.hideBtn') : t('context.editBtn');
   }
   updateWindowSizeForView(currentView);
 
@@ -413,17 +426,19 @@ function updateContextUI() {
   }
 
   if (!hasText) {
-    if (contextPillText) contextPillText.textContent = '📋 No Context';
+    if (contextPillText) contextPillText.textContent = t('header.contextNoContext');
     if (contextSnippet) {
-      contextSnippet.textContent = 'No clipboard text — press Tab or click here to type input…';
+      contextSnippet.textContent = t('context.emptySnippet');
       contextSnippet.classList.add('empty');
     }
     if (contextMeta) contextMeta.textContent = '';
   } else {
     const words = val.split(/\s+/).filter(Boolean).length;
     const lines = val.split('\n').length;
-    const metaLabel = lines > 1 ? `${lines} lines • ${words}w` : `${words} words`;
-    if (contextPillText) contextPillText.textContent = `📋 ${words}w`;
+    const metaLabel = lines > 1
+      ? t('context.metaMulti', { lines, words })
+      : t('context.metaSingle', { words });
+    if (contextPillText) contextPillText.textContent = t('header.contextWordsShort', { count: words });
     if (contextSnippet) {
       const singleLine = val.replace(/\s+/g, ' ').slice(0, 95);
       contextSnippet.textContent = singleLine + (val.length > 95 ? '…' : '');
@@ -468,10 +483,10 @@ function showView(name) {
   if (omnibarBreadcrumb) omnibarBreadcrumb.classList.toggle('hidden', isLauncher);
 
   if (!isLauncher && breadcrumbPage) {
-    if (name === 'output')   breadcrumbPage.textContent = activeRecipe?.name || 'Response';
-    if (name === 'form')     breadcrumbPage.textContent = editingRecipe ? 'Edit Recipe' : 'New Recipe';
-    if (name === 'history')  breadcrumbPage.textContent = 'Run History';
-    if (name === 'settings') breadcrumbPage.textContent = 'Settings';
+    if (name === 'output')   breadcrumbPage.textContent = activeRecipe?.name || t('breadcrumb.response');
+    if (name === 'form')     breadcrumbPage.textContent = editingRecipe ? t('breadcrumb.editRecipe') : t('breadcrumb.newRecipe');
+    if (name === 'history')  breadcrumbPage.textContent = t('breadcrumb.history');
+    if (name === 'settings') breadcrumbPage.textContent = t('breadcrumb.settings');
   }
 
   updateWindowSizeForView(name);
@@ -511,7 +526,7 @@ function filterPaletteItems(query) {
     });
 
     filteredQuickActions = QUICK_ACTIONS.filter(qa => {
-      const hay = `${qa.name} ${qa.desc} ${qa.keywords}`.toLowerCase();
+      const hay = `${t(qa.nameKey)} ${t(qa.descKey)} ${qa.keywords}`.toLowerCase();
       return hay.includes(searchQuery);
     });
   }
@@ -686,7 +701,7 @@ function renderRecipeList(recipes) {
 
   if (recipes.length === 0) {
     if (!searchQuery) {
-      recipeListEl.innerHTML = `<div class="palette-empty">No recipes yet. Press <strong>⌘N</strong> to create one.</div>`;
+      recipeListEl.innerHTML = `<div class="palette-empty">${t('palette.noRecipes')}</div>`;
     }
     return;
   }
@@ -694,7 +709,7 @@ function renderRecipeList(recipes) {
   recipes.forEach((r, idx) => {
     const isChain = Array.isArray(r.steps) && r.steps.length > 0;
     const chainBadge = isChain
-      ? `<span class="recipe-chain-badge" title="Multi-step Pipeline">🔗 ${r.steps.length} steps</span>`
+      ? `<span class="recipe-chain-badge" title="${escapeHtml(t('palette.chainBadgeTitle'))}">${escapeHtml(t('palette.chainSteps', { count: r.steps.length }))}</span>`
       : '';
     const engBadge = r.engine
       ? `<span class="recipe-engine-pill">${escapeHtml(r.engine)}</span>`
@@ -712,7 +727,7 @@ function renderRecipeList(recipes) {
     el.className = 'recipe-item' + (idx === paletteSelectedIndex ? ' active' : '');
     el.dataset.id = r.id;
     el.innerHTML = `
-      <span class="recipe-drag-handle" title="Drag to reorder">⠿</span>
+      <span class="recipe-drag-handle" title="${escapeHtml(t('palette.dragTitle'))}">⠿</span>
       <span class="recipe-icon">${iconHtml}</span>
       <div class="recipe-main">
         <span class="recipe-name">${escapeHtml(r.name)}</span>
@@ -722,10 +737,10 @@ function renderRecipeList(recipes) {
         ${chainBadge}
         ${engBadge}
         <div class="recipe-actions">
-          <button class="recipe-edit-btn" title="Edit Recipe (⌘E)" data-id="${r.id}">${editIcon()}</button>
-          <button class="recipe-del-btn" title="Delete Recipe" data-id="${r.id}">${trashIcon()}</button>
+          <button class="recipe-edit-btn" title="${escapeHtml(t('palette.editRecipeTitle'))}" data-id="${r.id}">${editIcon()}</button>
+          <button class="recipe-del-btn" title="${escapeHtml(t('palette.deleteRecipeTitle'))}" data-id="${r.id}">${trashIcon()}</button>
         </div>
-        <span class="recipe-enter-hint" title="Click or press Enter to run">↵ Run</span>
+        <span class="recipe-enter-hint" title="${escapeHtml(t('palette.runHintTitle'))}">${escapeHtml(t('palette.runHint'))}</span>
       </div>
     `;
 
@@ -784,7 +799,7 @@ function renderQuickActionsList(actions) {
   }
 
   if (actions.length === 0 && filteredRecipes.length === 0) {
-    quickActionsListEl.innerHTML = `<div class="palette-empty">No matching recipes or commands for "${escapeHtml(searchQuery)}".</div>`;
+    quickActionsListEl.innerHTML = `<div class="palette-empty">${escapeHtml(t('palette.noMatches', { query: searchQuery }))}</div>`;
     return;
   }
 
@@ -796,8 +811,8 @@ function renderQuickActionsList(actions) {
     el.innerHTML = `
       <span class="recipe-icon">${qa.icon}</span>
       <div class="recipe-main">
-        <span class="recipe-name">${escapeHtml(qa.name)}</span>
-        <span class="recipe-desc">${escapeHtml(qa.desc)}</span>
+        <span class="recipe-name">${escapeHtml(t(qa.nameKey))}</span>
+        <span class="recipe-desc">${escapeHtml(t(qa.descKey))}</span>
       </div>
       <div class="recipe-right">
         <kbd class="quick-action-kbd">${escapeHtml(qa.kbd)}</kbd>
@@ -830,7 +845,7 @@ async function deleteRecipe(id) {
     await invoke('delete_recipe', { id });
     if (activeRecipe && activeRecipe.id === id) {
       activeRecipe = null;
-      instructionText.textContent = 'Select a recipe to see instructions…';
+      instructionText.textContent = t('context.selectInstruction');
       instructionText.classList.add('ph');
       paramsSection.innerHTML = '';
       updateRunState();
@@ -864,7 +879,7 @@ function populateEngineDropdown(selectedValue) {
   if (engines.length === 0) {
     const opt = document.createElement('option');
     opt.value = '';
-    opt.textContent = 'Default (gemini)';
+    opt.textContent = t('form.engineDefault');
     select.appendChild(opt);
   } else {
     for (const eng of engines) {
@@ -891,10 +906,10 @@ function selectRecipe(recipe, updateHighlight = true) {
   }
   if (Array.isArray(recipe.steps) && recipe.steps.length > 0) {
     const stepsSummary = recipe.steps.map((s, i) => `${i + 1}. ${escapeHtml(s.name || s.step_id)}`).join(' ➔ ');
-    instructionText.innerHTML = `<strong>🔗 Pipeline (${recipe.steps.length} steps):</strong> ${stepsSummary}`;
+    instructionText.innerHTML = `<strong>${escapeHtml(t('context.pipelineSummary', { count: recipe.steps.length }))}</strong> ${stepsSummary}`;
   } else {
     const tpl = recipe.template || recipe.description || '';
-    instructionText.textContent = tpl ? `"${tpl}"` : 'No instructions';
+    instructionText.textContent = tpl ? `"${tpl}"` : t('context.noInstructions');
   }
   instructionText.classList.remove('ph');
   renderParams(recipe.params || []);
@@ -913,11 +928,11 @@ function renderParams(params) {
     row.dataset.param = pKey;
     row.innerHTML = `
       <div class="param-row-header">
-        <span class="param-row-label">${cfg.label}:</span>
+        <span class="param-row-label">${escapeHtml(t(`param.${pKey}.label`))}:</span>
       </div>
       <div class="param-options">
         ${cfg.options.map(o =>
-          `<button type="button" class="param-opt${paramValues[pKey] === o ? ' active' : ''}" data-param="${pKey}" data-value="${o}">${capitalize(o)}</button>`
+          `<button type="button" class="param-opt${paramValues[pKey] === o ? ' active' : ''}" data-param="${pKey}" data-value="${o}">${escapeHtml(t(`param.${pKey}.${o}`))}</button>`
         ).join('')}
       </div>
     `;
@@ -1033,13 +1048,20 @@ await listen('status', ({ payload }) => {
     const data = typeof payload === 'string' ? JSON.parse(payload) : payload;
     const stepId = data.step_id;
     const stepIndex = typeof data.step_index === 'number' ? data.step_index : undefined;
+    const statusMsg = data.text || data.message || '';
+
+    // Update thinking indicator in single-turn / follow-up chat view
+    const thinkingEl = outputEl.querySelector('.output-thinking');
+    if (thinkingEl && statusMsg && !stepId && stepIndex === undefined) {
+      thinkingEl.innerHTML = `<span class="output-engine-dot"></span>${escapeHtml(statusMsg)}`;
+    }
 
     const target = getStepTarget(stepId, stepIndex);
     if (target.box && target.box.classList.contains('step-output-box')) {
       target.box.classList.remove('pending');
       target.box.classList.add('active');
       const st = target.box.querySelector('.step-output-badge-status');
-      if (st) st.innerHTML = '<span class="status-dot-pulse"></span> Running...';
+      if (st) st.innerHTML = `<span class="status-dot-pulse"></span> ${escapeHtml(t('output.stepRunning'))}`;
     }
 
     if (typeof stepIndex === 'number') {
@@ -1110,8 +1132,8 @@ await listen('chunk', ({ payload }) => {
         target.box.classList.remove('pending');
         target.box.classList.add('active');
         const st = target.box.querySelector('.step-output-badge-status');
-        if (st && !st.innerHTML.includes('Running')) {
-          st.innerHTML = '<span class="status-dot-pulse"></span> Running...';
+        if (st && !st.querySelector('.status-dot-pulse')) {
+          st.innerHTML = `<span class="status-dot-pulse"></span> ${escapeHtml(t('output.stepRunning'))}`;
         }
 
         if (target.box.dataset.stepIndex !== undefined) {
@@ -1123,7 +1145,7 @@ await listen('chunk', ({ payload }) => {
               prevBox.classList.remove('active', 'pending');
               prevBox.classList.add('completed');
               const pSt = prevBox.querySelector('.step-output-badge-status');
-              if (pSt) pSt.innerHTML = '<span class="status-check">✓</span> Done';
+              if (pSt) pSt.innerHTML = `<span class="status-check">✓</span> ${escapeHtml(t('output.stepDone'))}`;
               const pCopy = prevBox.querySelector('.step-copy-btn');
               if (pCopy) {
                 pCopy.classList.remove('hidden');
@@ -1132,8 +1154,8 @@ await listen('chunk', ({ payload }) => {
                 pCopy.onclick = () => {
                   const pTxt = pipelineStepOutputs[pId] || pipelineStepOutputs[`step_${pIdx + 1}`] || pipelineStepOutputs[pIdx] || '';
                   writeToClipboard(pTxt);
-                  pCopy.textContent = '✓ Copied';
-                  setTimeout(() => { pCopy.textContent = 'Copy Step'; }, 1500);
+                  pCopy.textContent = t('output.copied');
+                  setTimeout(() => { pCopy.textContent = t('output.stepCopy'); }, 1500);
                 };
               }
               const pStepEl = document.querySelector(`.stepper-step[data-step-index="${i}"]`);
@@ -1171,7 +1193,7 @@ await listen('error', ({ payload }) => {
   const errText = typeof payload === 'object' ? JSON.stringify(payload) : String(payload);
   const errEl = document.createElement('div');
   errEl.className = 'output-error';
-  errEl.innerHTML = `<strong>Error:</strong> ${escapeHtml(errText)}`;
+  errEl.innerHTML = `<strong>${escapeHtml(t('output.errorPrefix'))}</strong> ${escapeHtml(errText)}`;
   const bodyEl = document.getElementById('output-body') || outputEl;
   bodyEl.appendChild(errEl);
 });
@@ -1190,7 +1212,7 @@ await listen('done', () => {
       box.classList.add('completed');
       const sid = box.dataset.stepId;
       const st = box.querySelector('.step-output-badge-status');
-      if (st) st.innerHTML = '<span class="status-check">✓</span> Done';
+      if (st) st.innerHTML = `<span class="status-check">✓</span> ${escapeHtml(t('output.stepDone'))}`;
 
       const sText = pipelineStepOutputs[sid] || pipelineStepOutputs[`step_${idx + 1}`] || pipelineStepOutputs[idx] || '';
 
@@ -1208,8 +1230,8 @@ await listen('done', () => {
         copyBtn.classList.remove('hidden');
         copyBtn.onclick = () => {
           writeToClipboard(sText);
-          copyBtn.textContent = '✓ Copied';
-          setTimeout(() => { copyBtn.textContent = 'Copy Step'; }, 1500);
+          copyBtn.textContent = t('output.copied');
+          setTimeout(() => { copyBtn.textContent = t('output.stepCopy'); }, 1500);
         };
       }
     });
@@ -1223,8 +1245,8 @@ await listen('done', () => {
       const combined = activeRecipe.steps.map((s, idx) => {
         const sOut = (pipelineStepOutputs[s.step_id] || pipelineStepOutputs[`step_${idx + 1}`] || pipelineStepOutputs[idx] || '').trim();
         if (!sOut) return '';
-        const sName = s.name || `Step ${idx + 1}`;
-        return `### 📍 Step ${idx + 1}: ${sName}\n\n${sOut}`;
+        const sName = s.name || t('output.stepLabel', { num: idx + 1 });
+        return `${t('output.pipelineCombinedHeader', { num: idx + 1, name: sName })}\n\n${sOut}`;
       }).filter(Boolean).join('\n\n---\n\n');
       if (combined) {
         aiResponseText = combined;
@@ -1234,7 +1256,7 @@ await listen('done', () => {
       if (container && !container.querySelector('.pipeline-done-banner')) {
         const banner = document.createElement('div');
         banner.className = 'pipeline-done-banner';
-        banner.innerHTML = '<span class="status-check">✓</span> All steps completed successfully';
+        banner.innerHTML = `<span class="status-check">✓</span> ${escapeHtml(t('output.pipelineDone'))}`;
         container.appendChild(banner);
       }
     }
@@ -1244,13 +1266,13 @@ await listen('done', () => {
       copyWrapEl.style.display = '';
       const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
       const metaEl = document.getElementById('output-meta');
-      if (metaEl) metaEl.textContent = `${wordCount} words`;
+      if (metaEl) metaEl.textContent = t('output.wordsCount', { count: wordCount });
       if (!isChain) {
         const bodyEl = document.getElementById('output-body');
         if (bodyEl && !bodyEl.querySelector('.output-done-badge')) {
           const badge = document.createElement('div');
           badge.className = 'output-done-badge';
-          badge.textContent = 'Done';
+          badge.textContent = t('output.done');
           bodyEl.appendChild(badge);
         }
       }
@@ -1259,9 +1281,11 @@ await listen('done', () => {
           conversationHistory.push({ role: 'user', content: currentSelection || inputArea.value.trim() });
         }
         conversationHistory.push({ role: 'assistant', content: trimmed });
-        followupBar.classList.remove('hidden');
-        followupInput.focus();
       }
+    }
+    if (conversationEngine) {
+      followupBar.classList.remove('hidden');
+      followupInput.focus();
     }
   } catch (err) {
     console.error('[listen done error]:', err);
@@ -1323,18 +1347,18 @@ runBtn.addEventListener('click', async () => {
       <div class="step-output-box ${i === 0 ? 'active' : 'pending'}" id="step-box-${escapeHtml(s.step_id)}" data-step-id="${escapeHtml(s.step_id)}" data-step-index="${i}">
         <div class="step-output-header">
           <div class="step-output-header-left">
-            <span class="step-output-pill">Step ${i + 1}</span>
+            <span class="step-output-pill">${escapeHtml(t('output.stepLabel', { num: i + 1 }))}</span>
             <span class="step-output-name">${escapeHtml(s.name || s.step_id)}</span>
           </div>
           <div class="step-output-header-right">
             <span class="step-output-badge-status" id="step-status-${escapeHtml(s.step_id)}">
-              ${i === 0 ? '<span class="status-dot-pulse"></span> Running...' : 'Waiting'}
+              ${i === 0 ? `<span class="status-dot-pulse"></span> ${escapeHtml(t('output.stepRunning'))}` : escapeHtml(t('output.stepWaiting'))}
             </span>
-            <button type="button" class="step-copy-btn hidden" id="step-copy-${escapeHtml(s.step_id)}" title="Copy this step output">Copy Step</button>
+            <button type="button" class="step-copy-btn hidden" id="step-copy-${escapeHtml(s.step_id)}" title="${escapeHtml(t('output.stepCopyTitle'))}">${escapeHtml(t('output.stepCopy'))}</button>
           </div>
         </div>
         <div class="step-output-content output-body" id="step-content-${escapeHtml(s.step_id)}">
-          <div class="step-placeholder-text">${i === 0 ? 'Generating response...' : 'Waiting for previous step...'}</div>
+          <div class="step-placeholder-text">${escapeHtml(i === 0 ? t('output.stepGenerating') : t('output.stepWaitingPrev'))}</div>
         </div>
       </div>
     `).join('');
@@ -1345,7 +1369,7 @@ runBtn.addEventListener('click', async () => {
       <div id="output-body" style="display:none"></div>
     `;
   } else {
-    outputEl.innerHTML = `<div class="output-thinking"><span class="output-engine-dot"></span>Thinking with <strong>${escapeHtml(engine)}</strong>…</div><div class="output-body" id="output-body"></div>`;
+    outputEl.innerHTML = `<div class="output-thinking"><span class="output-engine-dot"></span>${t('output.thinking', { engine: escapeHtml(engine) })}</div><div class="output-body" id="output-body"></div>`;
   }
 
   try {
@@ -1367,7 +1391,7 @@ runBtn.addEventListener('click', async () => {
     const bodyEl = document.getElementById('output-body') || outputEl;
     const errEl = document.createElement('div');
     errEl.className = 'output-error';
-    errEl.innerHTML = `<strong>Error executing recipe:</strong> ${escapeHtml(String(err))}`;
+    errEl.innerHTML = `<strong>${escapeHtml(t('output.execErrorPrefix'))}</strong> ${escapeHtml(String(err))}`;
     bodyEl.appendChild(errEl);
   }
 });
@@ -1382,6 +1406,7 @@ async function sendFollowup() {
 
   const bodyEl = document.getElementById('output-body');
   if (bodyEl) {
+    bodyEl.removeAttribute('id');
     const hr = document.createElement('hr');
     hr.className = 'chat-divider';
     bodyEl.appendChild(hr);
@@ -1397,7 +1422,7 @@ async function sendFollowup() {
 
   const thinking = document.createElement('div');
   thinking.className = 'output-thinking';
-  thinking.innerHTML = `<span class="output-engine-dot"></span>Thinking with <strong>${escapeHtml(conversationEngine)}</strong>…`;
+  thinking.innerHTML = `<span class="output-engine-dot"></span>${t('output.thinking', { engine: escapeHtml(conversationEngine) })}`;
   outputEl.appendChild(thinking);
   const newBody = document.createElement('div');
   newBody.className = 'output-body';
@@ -1467,10 +1492,12 @@ async function copyAs(fmt) {
   if (!text) return;
   let content = text;
   if (fmt === 'html') content = renderMarkdown(text);
-  if (fmt === 'with-prompt') content = `Input:\n${inputArea.value.trim()}\n\n---\n\n${text}`;
+  if (fmt === 'with-prompt') content = `${t('output.copyInputPrefix')}\n${inputArea.value.trim()}\n\n---\n\n${text}`;
   await writeToClipboard(content);
-  copyBtn.innerHTML = '✓ Copied';
-  setTimeout(() => { copyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="10" height="10" rx="2"/><path d="M4 12H3a2 2 0 01-2-2V3a2 2 0 012-2h7a2 2 0 012 2v1"/></svg> Copy'; }, 1800);
+  copyBtn.innerHTML = escapeHtml(t('output.copied'));
+  setTimeout(() => {
+    copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="10" height="10" rx="2"/><path d="M4 12H3a2 2 0 01-2-2V3a2 2 0 012-2h7a2 2 0 012 2v1"/></svg> <span data-i18n="output.copy">${escapeHtml(t('output.copy'))}</span>`;
+  }, 1800);
   copyFmtMenu.classList.add('hidden');
 }
 
@@ -1510,8 +1537,8 @@ if (typeBtnSingle) typeBtnSingle.addEventListener('click', () => setRecipeType('
 if (typeBtnChain)  typeBtnChain.addEventListener('click', () => {
   setRecipeType('chain');
   if (currentSteps.length === 0) {
-    addStep({ step_id: 'diagnose', name: 'Step 1: Phân tích lỗi', template: 'Phân tích các lỗi logic và bug trong:\n\n{{selection}}', output_key: 'diagnosis' });
-    addStep({ step_id: 'fix_and_test', name: 'Step 2: Viết code fix & test', template: 'Dựa trên phân tích sau:\n\n{{diagnosis}}\n\nHãy viết code đã sửa và bộ unit tests:', output_key: 'result' });
+    addStep({ step_id: 'diagnose', name: t('form.defaultStep1Name'), template: t('form.defaultStep1Template'), output_key: 'diagnosis' });
+    addStep({ step_id: 'fix_and_test', name: t('form.defaultStep2Name'), template: t('form.defaultStep2Template'), output_key: 'result' });
   }
 });
 
@@ -1519,8 +1546,8 @@ function addStep(stepData = {}) {
   const nextNum = currentSteps.length + 1;
   const newStep = {
     step_id: stepData.step_id || `step_${nextNum}`,
-    name: stepData.name || `Step ${nextNum}`,
-    template: stepData.template || (nextNum === 1 ? 'Analyze: {{selection}}' : `Process output: {{step_${nextNum - 1}_out}}`),
+    name: stepData.name || t('form.defaultNewStepName', { num: nextNum }),
+    template: stepData.template || (nextNum === 1 ? t('form.defaultNewStepTpl1') : t('form.defaultNewStepTplN', { prev: nextNum - 1 })),
     provider: stepData.provider || '',
     model: stepData.model || '',
     output_key: stepData.output_key || (nextNum === 1 ? 'step_1_out' : 'result'),
@@ -1540,7 +1567,7 @@ function moveStep(index, delta) {
 
 function deleteStep(index) {
   if (currentSteps.length <= 1) {
-    formError.textContent = 'A pipeline must have at least 1 step.';
+    formError.textContent = t('form.errMinStep');
     return;
   }
   currentSteps.splice(index, 1);
@@ -1585,48 +1612,48 @@ function renderStepCards() {
 
     card.innerHTML = `
       <div class="step-card-header">
-        <span class="step-badge">Step ${idx + 1}</span>
-        <input type="text" class="step-name-input" value="${escapeHtml(step.name || '')}" placeholder="Step name (e.g. Diagnose error)" />
+        <span class="step-badge">${escapeHtml(t('form.stepBadge', { num: idx + 1 }))}</span>
+        <input type="text" class="step-name-input" value="${escapeHtml(step.name || '')}" placeholder="${escapeHtml(t('form.stepNamePlaceholder'))}" />
         <div class="step-header-actions">
-          <button type="button" class="step-icon-btn" title="Move Up" ${idx === 0 ? 'disabled style="opacity:0.3"' : ''} data-action="up">↑</button>
-          <button type="button" class="step-icon-btn" title="Move Down" ${idx === currentSteps.length - 1 ? 'disabled style="opacity:0.3"' : ''} data-action="down">↓</button>
-          <button type="button" class="step-icon-btn danger" title="Delete Step" data-action="delete">✕</button>
+          <button type="button" class="step-icon-btn" title="${escapeHtml(t('form.stepMoveUp'))}" ${idx === 0 ? 'disabled style="opacity:0.3"' : ''} data-action="up">↑</button>
+          <button type="button" class="step-icon-btn" title="${escapeHtml(t('form.stepMoveDown'))}" ${idx === currentSteps.length - 1 ? 'disabled style="opacity:0.3"' : ''} data-action="down">↓</button>
+          <button type="button" class="step-icon-btn danger" title="${escapeHtml(t('form.stepDelete'))}" data-action="delete">✕</button>
         </div>
       </div>
 
-      <textarea class="form-input form-textarea step-template-textarea" placeholder="Prompt template for Step ${idx + 1}..."></textarea>
+      <textarea class="form-input form-textarea step-template-textarea" placeholder="${escapeHtml(t('form.stepTemplatePlaceholder', { num: idx + 1 }))}"></textarea>
 
       <div class="step-var-chips">
-        <span class="var-chip-label">Insert variable:</span>
+        <span class="var-chip-label">${escapeHtml(t('form.stepInsertVar'))}</span>
         ${chipsHtml}
       </div>
 
       <div class="step-meta-row">
         <div class="step-meta-col">
-          <label class="step-meta-label">Engine / Provider</label>
+          <label class="step-meta-label">${escapeHtml(t('form.stepEngineProvider'))}</label>
           <select class="step-select step-provider-select">
-            <option value="" ${!step.provider ? 'selected' : ''}>Default (Inherit Recipe Engine)</option>
-            ${configuredOptions ? `<optgroup label="Configured Engines">${configuredOptions}</optgroup>` : ''}
-            <optgroup label="Direct Providers">
+            <option value="" ${!step.provider ? 'selected' : ''}>${escapeHtml(t('form.stepEngineInherit'))}</option>
+            ${configuredOptions ? `<optgroup label="${escapeHtml(t('form.stepConfiguredEngines'))}">${configuredOptions}</optgroup>` : ''}
+            <optgroup label="${escapeHtml(t('form.stepDirectProviders'))}">
               <option value="gemini" ${step.provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
               <option value="openai" ${step.provider === 'openai' ? 'selected' : ''}>OpenAI</option>
               <option value="claude" ${step.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option>
-              <option value="ollama" ${step.provider === 'ollama' ? 'selected' : ''}>Ollama (Local)</option>
+              <option value="ollama" ${step.provider === 'ollama' ? 'selected' : ''}>${escapeHtml(t('engines.providerOllama'))}</option>
             </optgroup>
           </select>
         </div>
 
         <div class="step-meta-col">
-          <label class="step-meta-label">Model Override (Optional)</label>
-          <input type="text" class="step-text-input step-model-input" value="${escapeHtml(step.model || '')}" placeholder="e.g. gpt-4o, gemini-2.5-pro" list="step-model-list-${idx}" autocomplete="off" />
+          <label class="step-meta-label">${escapeHtml(t('form.stepModelOverride'))}</label>
+          <input type="text" class="step-text-input step-model-input" value="${escapeHtml(step.model || '')}" placeholder="${escapeHtml(t('form.stepModelPlaceholder'))}" list="step-model-list-${idx}" autocomplete="off" />
           <datalist id="step-model-list-${idx}">
             ${modelSuggestions.map(m => `<option value="${m}">`).join('')}
           </datalist>
         </div>
 
         <div class="step-meta-col">
-          <label class="step-meta-label">Output Key</label>
-          <input type="text" class="step-text-input step-output-key" value="${escapeHtml(step.output_key || 'result')}" placeholder="e.g. diagnosis, result" />
+          <label class="step-meta-label">${escapeHtml(t('form.stepOutputKey'))}</label>
+          <input type="text" class="step-text-input step-output-key" value="${escapeHtml(step.output_key || 'result')}" placeholder="${escapeHtml(t('form.stepOutputKeyPlaceholder'))}" />
         </div>
       </div>
     `;
@@ -1686,7 +1713,7 @@ if (addStepBtn) {
 // ── Recipe Form (Create + Edit) ───────────────────────────────────────────────
 function openCreateForm() {
   editingRecipe = null;
-  formTitle.textContent = 'New Recipe';
+  formTitle.textContent = t('form.newTitle');
   document.getElementById('f-name').value = '';
   document.getElementById('f-desc').value = '';
   document.getElementById('f-template').value = '';
@@ -1698,14 +1725,14 @@ function openCreateForm() {
   setRecipeType('single');
   formError.textContent = '';
   formSaveBtn.disabled = false;
-  formSaveBtn.textContent = 'Save Recipe';
+  formSaveBtn.textContent = t('form.saveRecipe');
   showView('form');
   setTimeout(() => document.getElementById('f-name')?.focus(), 20);
 }
 
 function openEditForm(recipe) {
   editingRecipe = recipe;
-  formTitle.textContent = 'Edit Recipe';
+  formTitle.textContent = t('form.editTitle');
   document.getElementById('f-name').value = recipe.name || '';
   document.getElementById('f-desc').value = recipe.description || '';
   document.getElementById('f-template').value = recipe.template || '';
@@ -1726,7 +1753,7 @@ function openEditForm(recipe) {
 
   formError.textContent = '';
   formSaveBtn.disabled = false;
-  formSaveBtn.textContent = 'Save Changes';
+  formSaveBtn.textContent = t('form.saveChanges');
   showView('form');
 }
 
@@ -1735,19 +1762,19 @@ formCancelBtn.addEventListener('click', () => showView('input'));
 
 formSaveBtn.addEventListener('click', async () => {
   const name = document.getElementById('f-name').value.trim();
-  if (!name) { formError.textContent = 'Name is required'; return; }
+  if (!name) { formError.textContent = t('form.errNameRequired'); return; }
 
   let template = '';
   let stepsJson = null;
 
   if (currentRecipeType === 'chain') {
     if (currentSteps.length === 0) {
-      formError.textContent = 'A pipeline must have at least 1 step.';
+      formError.textContent = t('form.errMinStep');
       return;
     }
     for (let i = 0; i < currentSteps.length; i++) {
       if (!currentSteps[i].template || !currentSteps[i].template.trim()) {
-        formError.textContent = `Step ${i + 1} template cannot be empty.`;
+        formError.textContent = t('form.errStepTemplateEmpty', { num: i + 1 });
         return;
       }
     }
@@ -1755,12 +1782,12 @@ formSaveBtn.addEventListener('click', async () => {
     template = currentSteps[0].template;
   } else {
     template = document.getElementById('f-template').value.trim();
-    if (!template) { formError.textContent = 'Template is required'; return; }
+    if (!template) { formError.textContent = t('form.errTemplateRequired'); return; }
   }
 
   formError.textContent = '';
   formSaveBtn.disabled = true;
-  formSaveBtn.textContent = 'Saving…';
+  formSaveBtn.textContent = t('form.saving');
 
   const description   = document.getElementById('f-desc').value.trim();
   const engine        = document.getElementById('f-engine').value;
@@ -1787,7 +1814,7 @@ formSaveBtn.addEventListener('click', async () => {
     formError.textContent = String(err);
   } finally {
     formSaveBtn.disabled = false;
-    formSaveBtn.textContent = editingRecipe ? 'Save Changes' : 'Save Recipe';
+    formSaveBtn.textContent = editingRecipe ? t('form.saveChanges') : t('form.saveRecipe');
   }
 });
 
@@ -1877,6 +1904,11 @@ document.addEventListener('keydown', e => {
   if (isMeta && e.key.toLowerCase() === 't') {
     e.preventDefault();
     openSettingsView().then(() => switchSettingsTab('appearance'));
+    return;
+  }
+  if (isMeta && e.key.toLowerCase() === 'l') {
+    e.preventDefault();
+    toggleLanguage();
     return;
   }
   if (isMeta && e.key.toLowerCase() === 'e' && currentView === 'input' && activeRecipe) {
@@ -1986,7 +2018,7 @@ function renderEngineList() {
   engineListEl.innerHTML = '';
   const engines = Object.keys(engineConfigs);
   if (engines.length === 0) {
-    engineListEl.innerHTML = '<p class="settings-empty">No engines configured yet.</p>';
+    engineListEl.innerHTML = `<p class="settings-empty">${escapeHtml(t('engines.empty'))}</p>`;
     return;
   }
   for (const eng of engines) {
@@ -2003,15 +2035,15 @@ function renderEngineList() {
         <span class="engine-name">${escapeHtml(displayName)}</span>
         <span class="engine-id-badge">${escapeHtml(eng)}</span>
         ${cfg.provider ? `<span class="engine-provider-badge">${escapeHtml(cfg.provider)}</span>` : ''}
-        <span class="engine-status ${hasKey ? 'configured' : 'empty'}">${hasKey ? 'Configured' : 'Not set'}</span>
+        <span class="engine-status ${hasKey ? 'configured' : 'empty'}">${escapeHtml(hasKey ? t('engines.configured') : t('engines.notSet'))}</span>
         <div class="engine-card-actions">
-          <button class="engine-edit-btn" data-engine="${escapeHtml(eng)}" title="Edit">Edit</button>
-          <button class="engine-del-btn" data-engine="${escapeHtml(eng)}" title="Delete">✕</button>
+          <button class="engine-edit-btn" data-engine="${escapeHtml(eng)}" title="${escapeHtml(t('engines.edit'))}">${escapeHtml(t('engines.edit'))}</button>
+          <button class="engine-del-btn" data-engine="${escapeHtml(eng)}" title="${escapeHtml(t('engines.deleteTitle'))}">✕</button>
         </div>
       </div>
       <div class="engine-info">
-        <span class="engine-info-row"><span class="engine-info-label">Key:</span> ${key.startsWith('env:') ? `<code>${escapeHtml(key)}</code>` : (key ? '••••••••' : (cfg.provider === 'ollama' ? 'Local' : '—'))}</span>
-        <span class="engine-info-row"><span class="engine-info-label">Model:</span> ${escapeHtml(model || '—')}</span>
+        <span class="engine-info-row"><span class="engine-info-label">${escapeHtml(t('engines.keyLabel'))}</span> ${key.startsWith('env:') ? `<code>${escapeHtml(key)}</code>` : (key ? '••••••••' : (cfg.provider === 'ollama' ? escapeHtml(t('engines.local')) : '—'))}</span>
+        <span class="engine-info-row"><span class="engine-info-label">${escapeHtml(t('engines.modelLabel'))}</span> ${escapeHtml(model || '—')}</span>
       </div>
     `;
     card.querySelector('.engine-edit-btn').addEventListener('click', () => openEngineForm(eng));
@@ -2020,21 +2052,24 @@ function renderEngineList() {
   }
 }
 
-const ENGINE_KEY_PLACEHOLDERS = {
-  gemini: 'AIza... or env:GEMINI_API_KEY',
-  claude: 'sk-ant-... or env:ANTHROPIC_API_KEY',
-  openai: 'sk-... or env:OPENAI_API_KEY',
-  ollama: 'Optional for local Ollama',
-};
+function getEngineKeyPlaceholder(provider) {
+  const keyMap = {
+    gemini: 'engines.keyPhGemini',
+    claude: 'engines.keyPhClaude',
+    openai: 'engines.keyPhOpenai',
+    ollama: 'engines.keyPhOllama',
+  };
+  return keyMap[provider] ? t(keyMap[provider]) : 'api-key';
+}
 
 function applyEngineFormDefaults(provider) {
   updateModelDatalist(provider);
-  efKey.placeholder = ENGINE_KEY_PLACEHOLDERS[provider] || 'api-key';
+  efKey.placeholder = getEngineKeyPlaceholder(provider);
 }
 
 function openEngineForm(engId = null) {
   editingEngine = engId;
-  engineFormTitle.textContent = engId ? `Edit — ${engId}` : 'New Engine';
+  engineFormTitle.textContent = engId ? t('engines.editTitle', { id: engId }) : t('engines.newTitle');
 
   efId.value    = engId || '';
   efId.disabled = !!engId;
@@ -2069,7 +2104,7 @@ function closeEngineForm() {
 
 function deleteEngine(eng) {
   pendingDeleteEngine = eng;
-  document.getElementById('delete-modal-name').textContent = `engine "${eng}"`;
+  document.getElementById('delete-modal-name').textContent = t('engines.deleteTarget', { id: eng });
   document.getElementById('delete-modal').classList.add('visible');
 }
 
@@ -2078,7 +2113,7 @@ async function doDeleteEngine(eng) {
   try {
     await invoke('delete_engine_config', { engine: eng });
     await loadEngineConfigs();
-    settingsMsg.textContent = `✓ Engine "${eng}" deleted`;
+    settingsMsg.textContent = t('engines.deletedMsg', { id: eng });
     settingsMsg.className = 'settings-msg';
     setTimeout(() => { settingsMsg.textContent = ''; }, 2500);
   } catch (err) {
@@ -2101,17 +2136,17 @@ engineFormSave.addEventListener('click', async () => {
   const model = efModel.value.trim();
 
   if (!id) {
-    engineFormErr.textContent = 'ID is required (e.g. gemini-flash).';
+    engineFormErr.textContent = t('engines.errIdRequired');
     return;
   }
 
   if (!editingEngine && engineConfigs[id]) {
-    engineFormErr.textContent = `ID "${id}" already exists. Choose a different ID.`;
+    engineFormErr.textContent = t('engines.errIdExists', { id });
     return;
   }
 
   engineFormSave.disabled = true;
-  engineFormSave.textContent = 'Saving…';
+  engineFormSave.textContent = t('engines.saving');
   engineFormErr.textContent = '';
   settingsMsg.textContent = '';
 
@@ -2119,14 +2154,14 @@ engineFormSave.addEventListener('click', async () => {
     await invoke('save_engine_config', { engine: id, provider, apiKey: key, model, name });
     await loadEngineConfigs();
     closeEngineForm();
-    settingsMsg.textContent = `✓ Engine "${id}" saved`;
+    settingsMsg.textContent = t('engines.savedMsg', { id });
     settingsMsg.className = 'settings-msg';
     setTimeout(() => { settingsMsg.textContent = ''; }, 2500);
   } catch (err) {
     engineFormErr.textContent = String(err);
   } finally {
     engineFormSave.disabled = false;
-    engineFormSave.textContent = 'Save';
+    engineFormSave.textContent = t('engines.saveBtn');
   }
 });
 
@@ -2147,7 +2182,7 @@ async function loadHotkey() {
 
 function startRecording() {
   isRecording = true;
-  hotkeyRecordBtn.textContent = 'Cancel';
+  hotkeyRecordBtn.textContent = t('hotkeys.cancelBtn');
   hotkeyRecordBtn.classList.add('recording');
   hotkeyRecordingHint.classList.remove('hidden');
   hotkeyDisplayText.textContent = '…';
@@ -2155,7 +2190,7 @@ function startRecording() {
 
 function stopRecording() {
   isRecording = false;
-  hotkeyRecordBtn.textContent = 'Change';
+  hotkeyRecordBtn.textContent = t('hotkeys.changeBtn');
   hotkeyRecordBtn.classList.remove('recording');
   hotkeyRecordingHint.classList.add('hidden');
 }
@@ -2201,7 +2236,7 @@ document.addEventListener('keydown', async (e) => {
   hotkeyMsg.textContent = '';
   try {
     await invoke('set_hotkey', { hotkey });
-    hotkeyMsg.textContent = `✓ Hotkey saved: ${hotkey}`;
+    hotkeyMsg.textContent = t('hotkeys.savedMsg', { hotkey });
     hotkeyMsg.className = 'settings-msg';
     setTimeout(() => { hotkeyMsg.textContent = ''; }, 2500);
   } catch (err) {
@@ -2410,6 +2445,78 @@ document.querySelectorAll('.bg-preset-chip').forEach(chip => {
   });
 });
 
+// ── Language (i18n) ───────────────────────────────────────────────────────────
+function applyLanguage(lang, { syncBackend = true } = {}) {
+  const activeLang = setLang(lang);
+
+  document.querySelectorAll('.lang-chip').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === activeLang);
+  });
+
+  applyTranslations(document);
+
+  // Re-render dynamic sections
+  filterPaletteItems(cmdSearchInput ? cmdSearchInput.value : '');
+  if (activeRecipe) {
+    selectRecipe(activeRecipe, false);
+  } else if (instructionText) {
+    instructionText.textContent = t('context.selectInstruction');
+  }
+
+  updateContextUI();
+  if (contextToggleBtn) {
+    contextToggleBtn.textContent = isContextDrawerOpen ? t('context.hideBtn') : t('context.editBtn');
+  }
+
+  if (breadcrumbPage && currentView !== 'input') {
+    if (currentView === 'output')   breadcrumbPage.textContent = activeRecipe?.name || t('breadcrumb.response');
+    if (currentView === 'form')     breadcrumbPage.textContent = editingRecipe ? t('breadcrumb.editRecipe') : t('breadcrumb.newRecipe');
+    if (currentView === 'history')  breadcrumbPage.textContent = t('breadcrumb.history');
+    if (currentView === 'settings') breadcrumbPage.textContent = t('breadcrumb.settings');
+  }
+
+  renderEngineList();
+  if (engineForm && !engineForm.classList.contains('hidden')) {
+    engineFormTitle.textContent = editingEngine ? t('engines.editTitle', { id: editingEngine }) : t('engines.newTitle');
+    applyEngineFormDefaults(efProvider.value);
+  }
+
+  if (currentView === 'form') {
+    formTitle.textContent = editingRecipe ? t('form.editTitle') : t('form.newTitle');
+    formSaveBtn.textContent = editingRecipe ? t('form.saveChanges') : t('form.saveRecipe');
+    populateEngineDropdown(document.getElementById('f-engine')?.value || '');
+    if (currentRecipeType === 'chain') renderStepCards();
+  }
+
+  if (hotkeyRecordBtn) {
+    hotkeyRecordBtn.textContent = isRecording ? t('hotkeys.cancelBtn') : t('hotkeys.changeBtn');
+  }
+
+  const fileNameSpan = document.getElementById('import-file-name');
+  if (fileNameSpan && !selectedImportFile) {
+    fileNameSpan.textContent = t('backup.noFile');
+  }
+
+  if (currentView === 'history') {
+    loadHistory();
+  }
+
+  updateFooterBar();
+
+  if (syncBackend) {
+    invoke('set_language', { language: activeLang }).catch(() => {});
+  }
+}
+
+function toggleLanguage() {
+  const next = getLang() === 'vi' ? 'en' : 'vi';
+  applyLanguage(next, { syncBackend: true });
+}
+
+document.querySelectorAll('.lang-chip').forEach(btn => {
+  btn.addEventListener('click', () => applyLanguage(btn.dataset.lang, { syncBackend: true }));
+});
+
 // Initialize Appearance from localStorage
 applyTheme(localStorage.getItem('ghostty_theme') || 'ghostty-default');
 applyOpacity(localStorage.getItem('ghostty_opacity') || '0.88');
@@ -2456,7 +2563,7 @@ async function exportBackup() {
 
   try {
     exportBtn.disabled = true;
-    exportBtn.textContent = 'Exporting...';
+    exportBtn.textContent = t('backup.exporting');
 
     const jsonContent = await invoke('export_data');
 
@@ -2472,15 +2579,15 @@ async function exportBackup() {
     link.click();
     document.body.removeChild(link);
 
-    msgEl.textContent = '✓ Export successful!';
+    msgEl.textContent = t('backup.exportSuccess');
     msgEl.className = 'settings-msg';
   } catch (err) {
     console.error(err);
-    msgEl.textContent = `❌ Export failed: ${err}`;
+    msgEl.textContent = t('backup.exportFailed', { err });
     msgEl.className = 'settings-msg error';
   } finally {
     exportBtn.disabled = false;
-    exportBtn.textContent = 'Export to JSON';
+    exportBtn.textContent = t('backup.exportBtn');
   }
 }
 
@@ -2504,7 +2611,7 @@ function setupBackupTab() {
       msgEl.textContent = '';
     } else {
       selectedImportFile = null;
-      fileNameSpan.textContent = 'No file selected';
+      fileNameSpan.textContent = t('backup.noFile');
       submitBtn.disabled = true;
     }
   });
@@ -2515,14 +2622,14 @@ function setupBackupTab() {
     msgEl.textContent = '';
     msgEl.className = 'settings-msg';
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Importing...';
+    submitBtn.textContent = t('backup.importing');
 
     const reader = new FileReader();
     reader.onload = async (e) => {
       const content = e.target.result;
       try {
         const response = await invoke('import_data', { jsonContent: content });
-        msgEl.textContent = response || '✓ Import successful!';
+        msgEl.textContent = response || t('backup.importSuccess');
         msgEl.className = 'settings-msg';
 
         await loadRecipes();
@@ -2530,21 +2637,21 @@ function setupBackupTab() {
 
         importFileEl.value = '';
         selectedImportFile = null;
-        fileNameSpan.textContent = 'No file selected';
+        fileNameSpan.textContent = t('backup.noFile');
       } catch (err) {
         console.error(err);
-        msgEl.textContent = `❌ Import failed: ${err}`;
+        msgEl.textContent = t('backup.importFailed', { err });
         msgEl.className = 'settings-msg error';
         submitBtn.disabled = false;
       } finally {
-        submitBtn.textContent = 'Import Data';
+        submitBtn.textContent = t('backup.importBtn');
       }
     };
     reader.onerror = () => {
-      msgEl.textContent = '❌ Failed to read selected file';
+      msgEl.textContent = t('backup.readFailed');
       msgEl.className = 'settings-msg error';
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Import Data';
+      submitBtn.textContent = t('backup.importBtn');
     };
     reader.readAsText(selectedImportFile);
   });
@@ -2561,17 +2668,17 @@ function formatTimeAgo(dateStr) {
   if (isNaN(d)) return '';
   const diff = Date.now() - d.getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t('time.justNow');
+  if (mins < 60) return t('time.minsAgo', { n: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return t('time.hrsAgo', { n: hrs });
+  return t('time.daysAgo', { n: Math.floor(hrs / 24) });
 }
 
 function buildHistoryTurnEl(r, label) {
   const responseText = (r.response     || '').trim();
   const finalPrompt  = (r.final_prompt || '').trim();
-  const preview      = responseText.slice(0, 100).replace(/\n+/g, ' ') || '(no response)';
+  const preview      = responseText.slice(0, 100).replace(/\n+/g, ' ') || t('history.noResponse');
 
   const safeRecipeId = escapeHtml(r.prompt_id || '—');
   const safeEngine   = escapeHtml(r.engine    || '');
@@ -2600,7 +2707,7 @@ function buildHistoryTurnEl(r, label) {
   if (finalPrompt) {
     const inputLabel = document.createElement('div');
     inputLabel.className = 'history-input-label';
-    inputLabel.textContent = 'Prompt sent';
+    inputLabel.textContent = t('history.promptSent');
 
     const inputText = document.createElement('div');
     inputText.className = 'history-input-text';
@@ -2615,20 +2722,20 @@ function buildHistoryTurnEl(r, label) {
 
   const responseLabel = document.createElement('span');
   responseLabel.className = 'history-response-label';
-  responseLabel.textContent = 'Response';
+  responseLabel.textContent = t('history.response');
   responseHeader.appendChild(responseLabel);
 
   let copyBtn = null;
   if (responseText) {
     copyBtn = document.createElement('button');
     copyBtn.className = 'history-copy-btn';
-    copyBtn.title = 'Copy response';
-    copyBtn.textContent = 'Copy';
+    copyBtn.title = t('history.copyResponseTitle');
+    copyBtn.textContent = t('output.copy');
     copyBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
       await writeToClipboard(responseText);
-      copyBtn.textContent = '✓ Copied';
-      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+      copyBtn.textContent = t('output.copied');
+      setTimeout(() => { copyBtn.textContent = t('output.copy'); }, 1800);
     });
     responseHeader.appendChild(copyBtn);
   }
@@ -2638,7 +2745,7 @@ function buildHistoryTurnEl(r, label) {
   let hasRenderedMarkdown = false;
 
   if (!responseText) {
-    responseText_el.innerHTML = '<em>(empty)</em>';
+    responseText_el.innerHTML = `<em>${escapeHtml(t('history.emptyResponse'))}</em>`;
     hasRenderedMarkdown = true;
   }
 
@@ -2675,13 +2782,13 @@ function invokeWithTimeout(cmd, args, ms = 8000) {
 }
 
 async function loadHistory() {
-  historyListEl.innerHTML = '<p class="history-empty">Loading…</p>';
+  historyListEl.innerHTML = `<p class="history-empty">${escapeHtml(t('history.loading'))}</p>`;
   try {
     const json = await invokeWithTimeout('list_history', {}, 8000);
     const records = JSON.parse(json) || [];
 
     if (records.length === 0) {
-      historyListEl.innerHTML = '<p class="history-empty">No history yet.</p>';
+      historyListEl.innerHTML = `<p class="history-empty">${escapeHtml(t('history.empty'))}</p>`;
       return;
     }
     historyListEl.innerHTML = '';
@@ -2731,15 +2838,17 @@ async function loadHistory() {
           threadHeader.className = 'history-thread-header';
           threadHeader.innerHTML = `
             <span class="history-thread-icon">💬</span>
-            <span class="history-thread-label">${escapeHtml(turns[0].prompt_id || 'Conversation')}</span>
-            <span class="history-thread-count">${turns.length} turns</span>
+            <span class="history-thread-label">${escapeHtml(turns[0].prompt_id || t('history.conversation'))}</span>
+            <span class="history-thread-count">${escapeHtml(t('history.turnsCount', { count: turns.length }))}</span>
             <span class="history-thread-time">${escapeHtml(formatTimeAgo(turns[0].created_at))}</span>
             <span class="history-thread-caret">›</span>
           `;
           const threadBody = document.createElement('div');
           threadBody.className = 'history-thread-body';
           for (const turn of turns) {
-            const label = turn.turn_index === 0 ? 'Initial' : `Follow-up ${turn.turn_index}`;
+            const label = turn.turn_index === 0
+              ? t('history.turnInitial')
+              : t('history.turnFollowup', { num: turn.turn_index });
             const turnEl = buildHistoryTurnEl(turn, label);
             turnEl.classList.add('history-thread-turn');
             threadBody.appendChild(turnEl);
@@ -2757,7 +2866,7 @@ async function loadHistory() {
     renderBatch();
 
   } catch (err) {
-    historyListEl.innerHTML = `<p class="history-empty">Error: ${err.message || err}</p>`;
+    historyListEl.innerHTML = `<p class="history-empty">${escapeHtml(t('history.errorPrefix', { err: err.message || err }))}</p>`;
   }
 }
 
@@ -2774,21 +2883,21 @@ let clearConfirmTimer = null;
 historyClearBtn.addEventListener('click', async () => {
   if (!clearConfirmPending) {
     clearConfirmPending = true;
-    historyClearBtn.textContent = 'Sure?';
+    historyClearBtn.textContent = t('history.clearConfirm');
     clearConfirmTimer = setTimeout(() => {
       clearConfirmPending = false;
-      historyClearBtn.textContent = 'Clear All';
+      historyClearBtn.textContent = t('history.clearAll');
     }, 3000);
     return;
   }
   clearTimeout(clearConfirmTimer);
   clearConfirmPending = false;
-  historyClearBtn.textContent = 'Clear All';
+  historyClearBtn.textContent = t('history.clearAll');
   try {
     await invoke('clear_history');
     await loadHistory();
   } catch (err) {
-    historyListEl.innerHTML = `<p class="history-empty">Error: ${err}</p>`;
+    historyListEl.innerHTML = `<p class="history-empty">${escapeHtml(t('history.errorPrefix', { err }))}</p>`;
   }
 });
 
@@ -2798,11 +2907,24 @@ listen('open-history', () => {
 });
 
 // ── Init ──────────────────────────────────────────────────────────────────────
+applyLanguage(getLang(), { syncBackend: false });
 showView('input');
 loadRecipes();
 loadEngineConfigs();
 setupBackupTab();
 updateContextUI();
+
+// Sync language with persisted backend config (~/.promptly/config.yaml)
+invoke('get_language').then(savedLang => {
+  const norm = normalizeLang(savedLang);
+  if (norm) {
+    if (norm !== getLang()) {
+      applyLanguage(norm, { syncBackend: false });
+    }
+  } else if (getLang() === 'vi') {
+    invoke('set_language', { language: 'vi' }).catch(() => {});
+  }
+}).catch(() => {});
 
 // Load clipboard on startup
 invoke('get_clipboard').then(clip => {
